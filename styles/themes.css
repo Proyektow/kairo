@@ -1,0 +1,276 @@
+/* ==========================================================================
+   KAIRO 8-THEME DESIGN SYSTEM + CUSTOM WALLPAPER CONTRAST LOCK
+   ========================================================================== */
+
+/* 1. Bento Graphite (Default — Dark minimalist with burnt orange & deep pine) */
+[data-theme="bento"] {
+  --bg-base: #131517;
+  --bg-gradient:
+    radial-gradient(ellipse 80% 55% at 15% 10%, rgba(45, 90, 71, 0.26), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 88% 88%, rgba(232, 111, 58, 0.16), transparent 58%),
+    linear-gradient(160deg, #16181b 0%, #101214 100%);
+  --surface: rgba(27, 30, 34, 0.84);
+  --surface-elevated: #1f2328;
+  --surface-hover: rgba(255, 255, 255, 0.08);
+  --surface-border: rgba(255, 255, 255, 0.09);
+  --text-primary: #f4f2ed;
+  --text-secondary: #a1a6ad;
+  --text-muted: #70757d;
+  --accent: #e86f3a;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(232, 111, 58, 0.16);
+  --secondary-tint: #2d5a47;
+  --flip-card-top: #1d2024;
+  --flip-card-bottom: #17191d;
+  --flip-card-border: rgba(255, 255, 255, 0.08);
+  --flip-hinge: #0b0c0e;
+  --ring-track: rgba(255, 255, 255, 0.11);
+  --shadow-card: 0 22px 48px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --heat-0: rgba(255, 255, 255, 0.06);
+  --heat-1: rgba(232, 111, 58, 0.28);
+  --heat-2: rgba(232, 111, 58, 0.50);
+  --heat-3: rgba(232, 111, 58, 0.76);
+  --heat-4: #e86f3a;
+  --noise-opacity: 0.032;
+}
+
+/* 2. AMOLED Pitch Black (True #000000 battery saver) */
+[data-theme="amoled"] {
+  --bg-base: #000000;
+  --bg-gradient: linear-gradient(180deg, #000000 0%, #000000 100%);
+  --surface: rgba(14, 14, 16, 0.92);
+  --surface-elevated: #111114;
+  --surface-hover: rgba(255, 255, 255, 0.07);
+  --surface-border: rgba(255, 255, 255, 0.1);
+  --text-primary: #f5f5f5;
+  --text-secondary: #9a9aa2;
+  --text-muted: #66666e;
+  --accent: #f59e0b;
+  --accent-contrast: #09090b;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --secondary-tint: #27272a;
+  --flip-card-top: #0d0d0f;
+  --flip-card-bottom: #08080a;
+  --flip-card-border: rgba(255, 255, 255, 0.09);
+  --flip-hinge: #000000;
+  --ring-track: rgba(255, 255, 255, 0.1);
+  --shadow-card: 0 16px 36px -12px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --heat-0: rgba(255, 255, 255, 0.06);
+  --heat-1: rgba(245, 158, 11, 0.25);
+  --heat-2: rgba(245, 158, 11, 0.48);
+  --heat-3: rgba(245, 158, 11, 0.74);
+  --heat-4: #f59e0b;
+  --noise-opacity: 0;
+}
+
+/* 3. Vibrant Sunset (Energetic warm coral-vermilion-amber) */
+[data-theme="sunset"] {
+  --bg-base: #3a1426;
+  --bg-gradient:
+    radial-gradient(ellipse 90% 60% at 15% 15%, rgba(255, 138, 76, 0.55), transparent 60%),
+    radial-gradient(ellipse 85% 65% at 88% 82%, rgba(225, 48, 108, 0.5), transparent 62%),
+    linear-gradient(145deg, #4b182e 0%, #7d2534 48%, #c04a2b 100%);
+  --surface: rgba(34, 11, 21, 0.62);
+  --surface-elevated: #2a101d;
+  --surface-hover: rgba(255, 255, 255, 0.12);
+  --surface-border: rgba(255, 232, 220, 0.16);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 234, 224, 0.8);
+  --text-muted: rgba(255, 214, 198, 0.58);
+  --accent: #ffb454;
+  --accent-contrast: #240c16;
+  --accent-soft: rgba(255, 180, 84, 0.22);
+  --secondary-tint: #ff6b4a;
+  --flip-card-top: rgba(38, 13, 24, 0.82);
+  --flip-card-bottom: rgba(27, 9, 18, 0.88);
+  --flip-card-border: rgba(255, 225, 210, 0.14);
+  --flip-hinge: rgba(16, 5, 10, 0.8);
+  --ring-track: rgba(255, 255, 255, 0.18);
+  --shadow-card: 0 24px 52px -16px rgba(24, 5, 14, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --heat-0: rgba(255, 255, 255, 0.1);
+  --heat-1: rgba(255, 180, 84, 0.34);
+  --heat-2: rgba(255, 180, 84, 0.56);
+  --heat-3: rgba(255, 180, 84, 0.8);
+  --heat-4: #ffb454;
+  --noise-opacity: 0.03;
+}
+
+/* 4. Neon Cyber (Midnight obsidian with crisp cyan & coral-magenta) */
+[data-theme="cyber"] {
+  --bg-base: #060a14;
+  --bg-gradient:
+    radial-gradient(ellipse 70% 50% at 18% 12%, rgba(0, 229, 255, 0.16), transparent 60%),
+    radial-gradient(ellipse 65% 55% at 85% 88%, rgba(255, 46, 122, 0.14), transparent 60%),
+    linear-gradient(160deg, #060913 0%, #091224 100%);
+  --surface: rgba(11, 19, 36, 0.82);
+  --surface-elevated: #0e182e;
+  --surface-hover: rgba(0, 229, 255, 0.1);
+  --surface-border: rgba(0, 229, 255, 0.18);
+  --text-primary: #eefaff;
+  --text-secondary: #8fb3c9;
+  --text-muted: #5a7b91;
+  --accent: #00e5ff;
+  --accent-contrast: #031520;
+  --accent-soft: rgba(0, 229, 255, 0.16);
+  --secondary-tint: #ff2e7a;
+  --flip-card-top: #0d182d;
+  --flip-card-bottom: #091223;
+  --flip-card-border: rgba(0, 229, 255, 0.18);
+  --flip-hinge: #030710;
+  --ring-track: rgba(0, 229, 255, 0.15);
+  --shadow-card: 0 22px 48px -16px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(0, 229, 255, 0.12);
+  --heat-0: rgba(255, 255, 255, 0.07);
+  --heat-1: rgba(0, 229, 255, 0.25);
+  --heat-2: rgba(0, 229, 255, 0.48);
+  --heat-3: rgba(0, 229, 255, 0.76);
+  --heat-4: #00e5ff;
+  --noise-opacity: 0.025;
+}
+
+/* 5. Matcha Calm (Soft pastel ceremonial green, high-contrast forest ink) */
+[data-theme="matcha"] {
+  --bg-base: #e7efe1;
+  --bg-gradient:
+    radial-gradient(ellipse 80% 60% at 15% 15%, rgba(255, 252, 240, 0.7), transparent 60%),
+    radial-gradient(ellipse 75% 60% at 85% 88%, rgba(167, 198, 149, 0.48), transparent 60%),
+    linear-gradient(155deg, #eef3ea 0%, #dce7d5 100%);
+  --surface: rgba(252, 253, 249, 0.82);
+  --surface-elevated: #f9fbf7;
+  --surface-hover: rgba(30, 43, 34, 0.06);
+  --surface-border: rgba(30, 43, 34, 0.1);
+  --text-primary: #1b281f;
+  --text-secondary: #495d4e;
+  --text-muted: #708575;
+  --accent: #4c7448;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(76, 116, 72, 0.14);
+  --secondary-tint: #8aa97c;
+  --flip-card-top: #fbfcf9;
+  --flip-card-bottom: #f1f5ed;
+  --flip-card-border: rgba(30, 43, 34, 0.1);
+  --flip-hinge: rgba(30, 43, 34, 0.16);
+  --ring-track: rgba(30, 43, 34, 0.12);
+  --shadow-card: 0 20px 44px -18px rgba(42, 66, 46, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --heat-0: rgba(30, 43, 34, 0.07);
+  --heat-1: rgba(76, 116, 72, 0.26);
+  --heat-2: rgba(76, 116, 72, 0.48);
+  --heat-3: rgba(76, 116, 72, 0.74);
+  --heat-4: #4c7448;
+  --noise-opacity: 0.025;
+}
+
+/* 6. Nordic Snow (Clean Scandinavian light mode) */
+[data-theme="nordic"] {
+  --bg-base: #f2f5f9;
+  --bg-gradient:
+    radial-gradient(ellipse 80% 55% at 20% 10%, rgba(255, 255, 255, 0.9), transparent 60%),
+    radial-gradient(ellipse 75% 60% at 85% 90%, rgba(191, 211, 236, 0.45), transparent 60%),
+    linear-gradient(160deg, #f8fafc 0%, #e7edf5 100%);
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-elevated: #ffffff;
+  --surface-hover: rgba(15, 23, 42, 0.05);
+  --surface-border: rgba(15, 23, 42, 0.09);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #7b8aa0;
+  --accent: #2563eb;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --secondary-tint: #64748b;
+  --flip-card-top: #ffffff;
+  --flip-card-bottom: #f3f6fa;
+  --flip-card-border: rgba(15, 23, 42, 0.09);
+  --flip-hinge: rgba(15, 23, 42, 0.14);
+  --ring-track: rgba(15, 23, 42, 0.1);
+  --shadow-card: 0 20px 44px -18px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --heat-0: rgba(15, 23, 42, 0.06);
+  --heat-1: rgba(37, 99, 235, 0.25);
+  --heat-2: rgba(37, 99, 235, 0.48);
+  --heat-3: rgba(37, 99, 235, 0.74);
+  --heat-4: #2563eb;
+  --noise-opacity: 0.02;
+}
+
+/* 7. Lo-Fi Dusk (Warm twilight plums & amber horizon) */
+[data-theme="lofi"] {
+  --bg-base: #1f172b;
+  --bg-gradient:
+    radial-gradient(ellipse 80% 55% at 22% 16%, rgba(84, 52, 108, 0.5), transparent 62%),
+    radial-gradient(ellipse 85% 58% at 82% 88%, rgba(214, 118, 86, 0.4), transparent 62%),
+    linear-gradient(155deg, #1b1427 0%, #342142 52%, #683b44 100%);
+  --surface: rgba(29, 20, 41, 0.74);
+  --surface-elevated: #281b39;
+  --surface-hover: rgba(250, 243, 235, 0.1);
+  --surface-border: rgba(250, 228, 208, 0.14);
+  --text-primary: #faf3eb;
+  --text-secondary: #d5c1b9;
+  --text-muted: #9c8686;
+  --accent: #f0a46a;
+  --accent-contrast: #21152b;
+  --accent-soft: rgba(240, 164, 106, 0.18);
+  --secondary-tint: #c67b66;
+  --flip-card-top: #2c1e3e;
+  --flip-card-bottom: #231733;
+  --flip-card-border: rgba(250, 228, 208, 0.12);
+  --flip-hinge: #120b1c;
+  --ring-track: rgba(250, 243, 235, 0.14);
+  --shadow-card: 0 24px 52px -18px rgba(10, 5, 18, 0.65), inset 0 1px 0 rgba(255, 240, 224, 0.07);
+  --heat-0: rgba(250, 243, 235, 0.08);
+  --heat-1: rgba(240, 164, 106, 0.28);
+  --heat-2: rgba(240, 164, 106, 0.5);
+  --heat-3: rgba(240, 164, 106, 0.76);
+  --heat-4: #f0a46a;
+  --noise-opacity: 0.035;
+}
+
+/* 8. Ocean Deep (Relaxing deep sea teal & cerulean) */
+[data-theme="ocean"] {
+  --bg-base: #051621;
+  --bg-gradient:
+    radial-gradient(ellipse 80% 55% at 20% 15%, rgba(18, 86, 117, 0.45), transparent 60%),
+    radial-gradient(ellipse 75% 60% at 85% 88%, rgba(56, 189, 248, 0.18), transparent 62%),
+    linear-gradient(160deg, #04131d 0%, #082638 55%, #0c394d 100%);
+  --surface: rgba(7, 30, 44, 0.78);
+  --surface-elevated: #0b2a3e;
+  --surface-hover: rgba(237, 247, 251, 0.09);
+  --surface-border: rgba(148, 217, 245, 0.15);
+  --text-primary: #edf7fb;
+  --text-secondary: #98bed0;
+  --text-muted: #62899d;
+  --accent: #38bdf8;
+  --accent-contrast: #031926;
+  --accent-soft: rgba(56, 189, 248, 0.18);
+  --secondary-tint: #0ea5e9;
+  --flip-card-top: #0b2b3e;
+  --flip-card-bottom: #082130;
+  --flip-card-border: rgba(148, 217, 245, 0.14);
+  --flip-hinge: #031018;
+  --ring-track: rgba(237, 247, 251, 0.13);
+  --shadow-card: 0 24px 52px -18px rgba(1, 10, 16, 0.72), inset 0 1px 0 rgba(186, 230, 253, 0.08);
+  --heat-0: rgba(237, 247, 251, 0.07);
+  --heat-1: rgba(56, 189, 248, 0.25);
+  --heat-2: rgba(56, 189, 248, 0.48);
+  --heat-3: rgba(56, 189, 248, 0.74);
+  --heat-4: #38bdf8;
+  --noise-opacity: 0.028;
+}
+
+/* ==========================================================================
+   CUSTOM USER PHOTO LEGIBILITY LOCK
+   Guarantees 100% legible clock numerals & controls over ANY uploaded photo
+   ========================================================================== */
+[data-custom-bg="true"] {
+  --surface: rgba(14, 16, 22, 0.68);
+  --surface-elevated: rgba(20, 22, 29, 0.92);
+  --surface-hover: rgba(255, 255, 255, 0.14);
+  --surface-border: rgba(255, 255, 255, 0.18);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.82);
+  --text-muted: rgba(255, 255, 255, 0.62);
+  --flip-card-top: rgba(18, 20, 27, 0.84);
+  --flip-card-bottom: rgba(12, 14, 20, 0.88);
+  --flip-card-border: rgba(255, 255, 255, 0.16);
+  --flip-hinge: rgba(0, 0, 0, 0.85);
+  --ring-track: rgba(255, 255, 255, 0.22);
+  --shadow-card: 0 24px 56px -14px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}

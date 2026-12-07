@@ -1,0 +1,397 @@
+/* ==========================================================================
+   CLOCK FACES: FLIP CLOCK, DIGITAL MINIMAL, PROGRESS RING
+   ========================================================================== */
+
+.clock-container {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.clock-face {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-clock-style="flip"] .clock-face--flip,
+[data-clock-style="minimal"] .clock-face--minimal,
+[data-clock-style="ring"] .clock-face--ring {
+  display: flex;
+}
+
+/* --------------------------------------------------------------------------
+   1. FLIP CLOCK (Classic Mechanical Split-Flap)
+   -------------------------------------------------------------------------- */
+.clock-flip {
+  --flip-w: clamp(106px, 28vw, 210px);
+  --flip-h: clamp(134px, 34vw, 256px);
+  --flip-font: clamp(3.6rem, 15vw, 8.6rem);
+  --flip-radius: clamp(14px, 2.5vw, 24px);
+  gap: clamp(8px, 2vw, 20px);
+  align-items: center;
+  user-select: none;
+}
+
+.clock-flip.has-hours {
+  --flip-w: clamp(78px, 22vw, 172px);
+  --flip-h: clamp(102px, 27vw, 212px);
+  --flip-font: clamp(2.6rem, 10.5vw, 6.8rem);
+  gap: clamp(6px, 1.5vw, 14px);
+}
+
+@media (orientation: landscape) and (max-height: 580px) {
+  .clock-flip {
+    --flip-w: clamp(114px, 22vw, 186px);
+    --flip-h: clamp(134px, 38vh, 212px);
+    --flip-font: clamp(3.8rem, 19vh, 7.2rem);
+  }
+  .clock-flip.has-hours {
+    --flip-w: clamp(92px, 18vw, 154px);
+    --flip-h: clamp(112px, 34vh, 182px);
+    --flip-font: clamp(3.1rem, 15vh, 5.8rem);
+  }
+}
+
+.flip-unit {
+  position: relative;
+  width: var(--flip-w);
+  height: var(--flip-h);
+  border-radius: var(--flip-radius);
+  perspective: 960px;
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.03em;
+}
+
+.flip-unit[data-unit="hours"] {
+  display: none;
+}
+
+.flip-colon {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(10px, 2.2vw, 18px);
+  padding: 0 2px;
+}
+
+.flip-colon.flip-colon--hours {
+  display: none;
+}
+
+.clock-flip.has-hours .flip-unit[data-unit="hours"],
+.clock-flip.has-hours .flip-colon.flip-colon--hours {
+  display: flex;
+}
+
+.flip-colon span {
+  width: clamp(6px, 1.2vw, 10px);
+  height: clamp(6px, 1.2vw, 10px);
+  border-radius: 50%;
+  background: var(--text-secondary);
+  opacity: 0.65;
+  transition: opacity 0.4s ease;
+}
+
+[data-status="running"] .flip-colon span {
+  animation: colonBreath 2s ease-in-out infinite;
+}
+
+/* Split-flap layers */
+.flip-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  border: 1px solid var(--flip-card-border);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-half--top {
+  top: 0;
+  border-bottom: 0;
+  border-radius: var(--flip-radius) var(--flip-radius) 0 0;
+  background: var(--flip-card-top);
+}
+
+.flip-half--bottom {
+  bottom: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--flip-radius) var(--flip-radius);
+  background: var(--flip-card-bottom);
+}
+
+.flip-digit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--flip-font);
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.flip-half--top .flip-digit {
+  top: 0;
+}
+
+.flip-half--bottom .flip-digit {
+  top: -100%;
+}
+
+/* Animated flaps */
+.flip-flap {
+  z-index: 3;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.flip-flap--top {
+  transform-origin: center bottom;
+}
+
+.flip-flap--bottom {
+  transform-origin: center top;
+  transform: rotateX(90deg);
+}
+
+.flip-unit.is-flipping .flip-flap--top {
+  opacity: 1;
+  animation: flipTopDown 240ms var(--ease-flap) forwards;
+}
+
+.flip-unit.is-flipping .flip-flap--bottom {
+  opacity: 1;
+  animation: flipBottomDown 240ms var(--ease-flap-bottom) 220ms forwards;
+}
+
+/* Mechanical center hinge & notches */
+.flip-hinge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--flip-hinge);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.flip-hinge::before,
+.flip-hinge::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 12px;
+  transform: translateY(-50%);
+  background: var(--flip-hinge);
+  border-radius: 2px;
+}
+
+.flip-hinge::before {
+  left: 0;
+}
+
+.flip-hinge::after {
+  right: 0;
+}
+
+@keyframes flipTopDown {
+  0% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: rotateX(-90deg);
+    filter: brightness(0.7);
+  }
+}
+
+@keyframes flipBottomDown {
+  0% {
+    transform: rotateX(90deg);
+    filter: brightness(0.75);
+  }
+  100% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. DIGITAL MINIMAL (Fluid Giant Tabular Typography)
+   -------------------------------------------------------------------------- */
+.clock-minimal {
+  flex-direction: column;
+  user-select: none;
+}
+
+.minimal-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(5rem, 24vw, 13.5rem);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: var(--text-primary);
+  text-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+}
+
+.clock-minimal.has-hours .minimal-readout {
+  font-size: clamp(3.2rem, 15vw, 9.8rem);
+}
+
+@media (orientation: landscape) and (max-height: 580px) {
+  .minimal-readout {
+    font-size: clamp(4rem, 32vh, 8.8rem);
+  }
+  .clock-minimal.has-hours .minimal-readout {
+    font-size: clamp(3.2rem, 24vh, 6.8rem);
+  }
+}
+
+.minimal-hours-group {
+  display: none;
+}
+
+.clock-minimal.has-hours .minimal-hours-group {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.minimal-sep {
+  font-weight: 500;
+  opacity: 0.45;
+  padding: 0 0.05em;
+  transform: translateY(-0.07em);
+}
+
+[data-status="running"] .minimal-sep {
+  animation: colonBreath 2s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   3. PROGRESS RING (Precision SVG Chronograph)
+   -------------------------------------------------------------------------- */
+.clock-ring {
+  position: relative;
+  width: clamp(236px, 68vw, 356px);
+  height: clamp(236px, 68vw, 356px);
+  user-select: none;
+}
+
+@media (orientation: landscape) and (max-height: 580px) {
+  .clock-ring {
+    width: clamp(190px, 50vh, 280px);
+    height: clamp(190px, 50vh, 280px);
+  }
+}
+
+.ring-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.ring-ticks line {
+  stroke: var(--text-muted);
+  stroke-opacity: 0.35;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.ring-ticks line.is-major {
+  stroke: var(--text-secondary);
+  stroke-opacity: 0.55;
+  stroke-width: 2;
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--ring-track);
+  stroke-width: 8;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 160px 160px;
+  transition: stroke-dashoffset 0.35s linear, stroke 0.25s ease;
+  filter: drop-shadow(0 0 10px var(--accent-soft));
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.ring-time {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.5rem, 11vw, 4.1rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: var(--text-primary);
+}
+
+.clock-ring.has-hours .ring-time {
+  font-size: clamp(1.9rem, 8.2vw, 3.1rem);
+}
+
+.ring-sub {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+@keyframes colonBreath {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-unit.is-flipping .flip-flap--top,
+  .flip-unit.is-flipping .flip-flap--bottom,
+  [data-status="running"] .flip-colon span,
+  [data-status="running"] .minimal-sep {
+    animation: none;
+  }
+}

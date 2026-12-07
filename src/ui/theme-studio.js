@@ -1,0 +1,316 @@
+import { VALID_THEMES } from '../core/storage.js';
+
+export const THEME_META = {
+  bento: {
+    bg: 'linear-gradient(155deg, #1b2220 0%, #141517 65%, #302019 100%)',
+    text: '#f4f2ed',
+    accent: '#e86f3a',
+    metaColor: '#131517',
+  },
+  amoled: {
+    bg: '#000000',
+    text: '#f5f5f5',
+    accent: '#f59e0b',
+    metaColor: '#000000',
+  },
+  sunset: {
+    bg: 'linear-gradient(145deg, #4b182e 0%, #992d34 55%, #d65b31 100%)',
+    text: '#ffffff',
+    accent: '#ffb454',
+    metaColor: '#3a1426',
+  },
+  cyber: {
+    bg: 'linear-gradient(155deg, #060913 0%, #0b1830 70%, #190d22 100%)',
+    text: '#eefaff',
+    accent: '#00e5ff',
+    metaColor: '#060a14',
+  },
+  matcha: {
+    bg: 'linear-gradient(155deg, #eef3ea 0%, #dce7d5 100%)',
+    text: '#1b281f',
+    accent: '#4c7448',
+    metaColor: '#e7efe1',
+  },
+  nordic: {
+    bg: 'linear-gradient(155deg, #f8fafc 0%, #e7edf5 100%)',
+    text: '#0f172a',
+    accent: '#2563eb',
+    metaColor: '#f2f5f9',
+  },
+  lofi: {
+    bg: 'linear-gradient(155deg, #1b1427 0%, #342142 55%, #683b44 100%)',
+    text: '#faf3eb',
+    accent: '#f0a46a',
+    metaColor: '#1f172b',
+  },
+  ocean: {
+    bg: 'linear-gradient(155deg, #04131d 0%, #082638 55%, #0c394d 100%)',
+    text: '#edf7fb',
+    accent: '#38bdf8',
+    metaColor: '#051621',
+  },
+};
+
+export function createThemeStudio({
+  t,
+  getPrefs,
+  getBackgrounds,
+  onSelectTheme,
+  onSelectClockStyle,
+  onUploadBgFile,
+  onSelectCustomBg,
+  onDisableCustomBg,
+  onDeleteCustomBg,
+  onUpdateBlurDim,
+  onUpdateBehavior,
+  onModalToggle,
+}) {
+  const openBtn = document.getElementById('btn-theme-studio');
+  const backdrop = document.getElementById('modal-theme-studio');
+  const closeBtn = document.getElementById('btn-close-studio');
+  const bodyEl = document.getElementById('theme-studio-body');
+  const fileInput = document.getElementById('input-bg-upload');
+
+  const thumbUrls = new Map();
+
+  function revokeThumbUrls() {
+    for (const url of thumbUrls.values()) {
+      URL.revokeObjectURL(url);
+    }
+    thumbUrls.clear();
+  }
+
+  function render() {
+    const prefs = getPrefs();
+    const backgrounds = getBackgrounds();
+
+    revokeThumbUrls();
+
+    const clockCardsHtml = [
+      { id: 'flip', key: 'studio.clockFlip', icon: '12|00' },
+      { id: 'minimal', key: 'studio.clockMinimal', icon: '25:00' },
+      { id: 'ring', key: 'studio.clockRing', icon: '◯' },
+    ]
+      .map(
+        (c) => `
+      <button type="button" class="choice-card ${prefs.clockStyle === c.id ? 'is-selected' : ''}" id="btn-clock-style-${c.id}" data-clock-style="${c.id}">
+        <span style="font-family:var(--font-display);font-size:1.15rem;font-weight:700;">${c.icon}</span>
+        <span>${t(c.key)}</span>
+      </button>
+    `
+      )
+      .join('');
+
+    const themeCardsHtml = VALID_THEMES.map((id) => {
+      const meta = THEME_META[id];
+      const selected = !prefs.useCustomBg && prefs.theme === id;
+      return `
+        <button type="button" class="theme-card ${selected ? 'is-selected' : ''}" id="btn-theme-${id}" data-theme-id="${id}">
+          <div class="theme-swatch" style="background:${meta.bg};color:${meta.text};">
+            <span>25:00</span>
+            <span class="theme-swatch-dot" style="background:${meta.accent};"></span>
+          </div>
+          <span class="theme-card-name">${t(`theme.${id}`)}</span>
+        </button>
+      `;
+    }).join('');
+
+    let thumbsHtml = '';
+    if (backgrounds.length === 0) {
+      thumbsHtml = `<p class="modal-subtitle" style="margin:6px 0 0;">${t('studio.noSavedPhotos')}</p>`;
+    } else {
+      thumbsHtml = `<div class="photo-strip">${backgrounds
+        .map((bg) => {
+          const url = URL.createObjectURL(bg.blob);
+          thumbUrls.set(bg.id, url);
+          const isSel = prefs.useCustomBg && prefs.activeBgId === bg.id;
+          return `
+            <div class="photo-thumb-card ${isSel ? 'is-selected' : ''}">
+              <button type="button" class="photo-thumb-select" data-bg-select="${bg.id}" aria-label="${bg.name || 'Wallpaper'}">
+                <img src="${url}" alt="${bg.name || 'Custom background'}">
+              </button>
+              <button type="button" class="photo-thumb-del" data-bg-del="${bg.id}" aria-label="${t('studio.removePhoto')}" title="${t('studio.removePhoto')}">✕</button>
+            </div>
+          `;
+        })
+        .join('')}</div>`;
+    }
+
+    bodyEl.innerHTML = `
+      <section>
+        <h3 class="section-label">${t('studio.clockStyle')}</h3>
+        <div class="clock-style-grid">${clockCardsHtml}</div>
+      </section>
+
+      <section>
+        <h3 class="section-label">${t('studio.themesTitle')}</h3>
+        <div class="theme-gallery-grid">${themeCardsHtml}</div>
+      </section>
+
+      <section>
+        <h3 class="section-label">${t('studio.customBgTitle')}</h3>
+        <div class="bg-upload-actions">
+          <button type="button" class="btn-primary" id="btn-studio-upload-bg" style="height:38px;padding:0 16px;font-size:0.86rem;">
+            ${t('studio.uploadBtn')}
+          </button>
+          <button type="button" class="pill-btn ${!prefs.useCustomBg ? 'is-active' : ''}" id="btn-studio-use-theme" ${prefs.useCustomBg ? '' : 'hidden'}>
+            ${t('studio.useThemeBg')}
+          </button>
+        </div>
+
+        <div class="field-grid" style="margin-top:8px;">
+          <div class="range-row">
+            <div class="range-row-head">
+              <label for="slider-bg-blur">${t('studio.blurLabel')}</label>
+              <span id="val-bg-blur">${prefs.bgBlur}px</span>
+            </div>
+            <input type="range" class="kairo-range" id="slider-bg-blur" min="0" max="24" value="${prefs.bgBlur}">
+          </div>
+          <div class="range-row">
+            <div class="range-row-head">
+              <label for="slider-bg-dim">${t('studio.dimmerLabel')}</label>
+              <span id="val-bg-dim">${prefs.bgDim}%</span>
+            </div>
+            <input type="range" class="kairo-range" id="slider-bg-dim" min="0" max="85" value="${prefs.bgDim}">
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);">${t('studio.savedPhotos')}</div>
+          ${thumbsHtml}
+        </div>
+      </section>
+
+      <section>
+        <h3 class="section-label">${t('studio.behaviorTitle')}</h3>
+        <div class="toggle-line">
+          <span>${t('studio.zenModeLabel')}</span>
+          <button type="button" role="switch" class="switch-btn" id="switch-zen-mode" aria-checked="${String(prefs.zenModeEnabled)}"></button>
+        </div>
+        <div class="field-grid" style="margin-top:8px;">
+          <div class="field">
+            <label for="input-ritual-seconds">${t('studio.ritualDurationLabel')}</label>
+            <input type="number" class="input-box" id="input-ritual-seconds" min="3" max="60" value="${prefs.ritualDurationSec}">
+          </div>
+          <div class="field">
+            <label for="input-ritual-phrase">${t('studio.ritualPhraseLabel')}</label>
+            <input type="text" class="input-box" id="input-ritual-phrase" maxlength="140" placeholder="${t('studio.ritualPhrasePlaceholder')}">
+          </div>
+        </div>
+      </section>
+    `;
+
+    const phraseInput = document.getElementById('input-ritual-phrase');
+    phraseInput.value = prefs.ritualPhrase || '';
+
+    bodyEl.querySelectorAll('[data-clock-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onSelectClockStyle(btn.getAttribute('data-clock-style'));
+        render();
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-theme-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onSelectTheme(btn.getAttribute('data-theme-id'));
+        render();
+      });
+    });
+
+    document.getElementById('btn-studio-upload-bg').addEventListener('click', () => {
+      fileInput.click();
+    });
+
+    const useThemeBtn = document.getElementById('btn-studio-use-theme');
+    if (useThemeBtn) {
+      useThemeBtn.addEventListener('click', () => {
+        onDisableCustomBg();
+        render();
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-bg-select]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await onSelectCustomBg(btn.getAttribute('data-bg-select'));
+        render();
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-bg-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await onDeleteCustomBg(btn.getAttribute('data-bg-del'));
+        render();
+      });
+    });
+
+    const blurSlider = document.getElementById('slider-bg-blur');
+    const dimSlider = document.getElementById('slider-bg-dim');
+    const blurVal = document.getElementById('val-bg-blur');
+    const dimVal = document.getElementById('val-bg-dim');
+
+    blurSlider.addEventListener('input', () => {
+      blurVal.textContent = `${blurSlider.value}px`;
+      onUpdateBlurDim({ bgBlur: Number(blurSlider.value) });
+    });
+
+    dimSlider.addEventListener('input', () => {
+      dimVal.textContent = `${dimSlider.value}%`;
+      onUpdateBlurDim({ bgDim: Number(dimSlider.value) });
+    });
+
+    const zenSwitch = document.getElementById('switch-zen-mode');
+    zenSwitch.addEventListener('click', () => {
+      const next = zenSwitch.getAttribute('aria-checked') !== 'true';
+      zenSwitch.setAttribute('aria-checked', String(next));
+      onUpdateBehavior({ zenModeEnabled: next });
+    });
+
+    const ritualSecInput = document.getElementById('input-ritual-seconds');
+    ritualSecInput.addEventListener('change', () => {
+      onUpdateBehavior({ ritualDurationSec: ritualSecInput.value });
+      ritualSecInput.value = String(getPrefs().ritualDurationSec);
+    });
+
+    phraseInput.addEventListener('input', () => {
+      onUpdateBehavior({ ritualPhrase: phraseInput.value });
+    });
+  }
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    await onUploadBgFile(file);
+    if (!backdrop.hidden) render();
+  });
+
+  function open() {
+    render();
+    backdrop.hidden = false;
+    openBtn.setAttribute('aria-expanded', 'true');
+    if (onModalToggle) onModalToggle(true);
+  }
+
+  function close() {
+    if (backdrop.hidden) return;
+    backdrop.hidden = true;
+    openBtn.setAttribute('aria-expanded', 'false');
+    revokeThumbUrls();
+    if (onModalToggle) onModalToggle(false);
+  }
+
+  openBtn.addEventListener('click', open);
+  closeBtn.addEventListener('click', close);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  return {
+    open,
+    close,
+    isOpen: () => !backdrop.hidden,
+    refreshIfOpen: () => {
+      if (!backdrop.hidden) render();
+    },
+  };
+}

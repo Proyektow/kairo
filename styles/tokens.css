@@ -1,0 +1,46 @@
+:root {
+  /* Native geometric & tabular typography stacks (100% offline, zero external CDNs) */
+  --font-sans: "Inter", "SF Pro Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "SF Pro Display", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 9999px;
+
+  /* Z-index hierarchy */
+  --z-bg: 0;
+  --z-dimmer: 1;
+  --z-noise: 2;
+  --z-canvas: 10;
+  --z-chrome: 20;
+  --z-popover: 40;
+  --z-modal: 60;
+  --z-ritual: 80;
+  --z-toast: 100;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-flap: cubic-bezier(0.37, 0.01, 0.94, 0.35);
+  --ease-flap-bottom: cubic-bezier(0.15, 0.45, 0.28, 1);
+  --dur-fast: 160ms;
+  --dur-med: 280ms;
+  --dur-slow: 460ms;
+
+  /* Wallpaper controls (updated dynamically from preferences) */
+  --bg-blur: 6px;
+  --bg-dim: 0.45;
+}
