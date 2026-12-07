@@ -182,7 +182,33 @@ export function createThemeStudio({
       </section>
 
       <section>
+        <h3 class="section-label">${t('studio.displayTitle')}</h3>
+        <div class="toggle-line">
+          <span>${t('studio.hideSecondsLabel')}</span>
+          <button type="button" role="switch" class="switch-btn" id="switch-hide-seconds" aria-checked="${String(prefs.hideSeconds)}"></button>
+        </div>
+        <div class="toggle-line">
+          <div>
+            <div>${t('studio.oledShiftLabel')}</div>
+            <div class="popover-sub">${t('studio.oledShiftHint')}</div>
+          </div>
+          <button type="button" role="switch" class="switch-btn" id="switch-oled-shift" aria-checked="${String(prefs.oledShiftEnabled)}"></button>
+        </div>
+        <div class="toggle-line">
+          <span>${t('studio.clockFormatLabel')}</span>
+          <div class="mode-tabs" style="padding:3px;">
+            <button type="button" class="mode-tab ${prefs.clockFormat === '24h' ? 'is-active' : ''}" id="btn-clock-fmt-24h" style="height:28px;padding:0 11px;font-size:0.78rem;">24h</button>
+            <button type="button" class="mode-tab ${prefs.clockFormat === '12h' ? 'is-active' : ''}" id="btn-clock-fmt-12h" style="height:28px;padding:0 11px;font-size:0.78rem;">12h</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
         <h3 class="section-label">${t('studio.behaviorTitle')}</h3>
+        <div class="toggle-line">
+          <span>${t('audio.flipSoundLabel')}</span>
+          <button type="button" role="switch" class="switch-btn" id="switch-studio-flip-sound" aria-checked="${String(prefs.flipSoundEnabled)}"></button>
+        </div>
         <div class="toggle-line">
           <span>${t('studio.zenModeLabel')}</span>
           <button type="button" role="switch" class="switch-btn" id="switch-zen-mode" aria-checked="${String(prefs.zenModeEnabled)}"></button>
@@ -196,6 +222,17 @@ export function createThemeStudio({
             <label for="input-ritual-phrase">${t('studio.ritualPhraseLabel')}</label>
             <input type="text" class="input-box" id="input-ritual-phrase" maxlength="140" placeholder="${t('studio.ritualPhrasePlaceholder')}">
           </div>
+        </div>
+      </section>
+
+      <section>
+        <h3 class="section-label">${t('studio.shortcutsTitle')}</h3>
+        <div class="shortcuts-strip">
+          <span class="shortcut-chip"><kbd class="shortcut-kbd">Space</kbd><span>${t('shortcut.space')}</span></span>
+          <span class="shortcut-chip"><kbd class="shortcut-kbd">R</kbd><span>${t('shortcut.r')}</span></span>
+          <span class="shortcut-chip"><kbd class="shortcut-kbd">N</kbd><span>${t('shortcut.n')}</span></span>
+          <span class="shortcut-chip"><kbd class="shortcut-kbd">F</kbd><span>${t('shortcut.f')}</span></span>
+          <span class="shortcut-chip"><kbd class="shortcut-kbd">M</kbd><span>${t('shortcut.m')}</span></span>
         </div>
       </section>
     `;
@@ -256,6 +293,36 @@ export function createThemeStudio({
     dimSlider.addEventListener('input', () => {
       dimVal.textContent = `${dimSlider.value}%`;
       onUpdateBlurDim({ bgDim: Number(dimSlider.value) });
+    });
+
+    const hideSecSwitch = document.getElementById('switch-hide-seconds');
+    hideSecSwitch.addEventListener('click', () => {
+      const next = hideSecSwitch.getAttribute('aria-checked') !== 'true';
+      hideSecSwitch.setAttribute('aria-checked', String(next));
+      onUpdateBehavior({ hideSeconds: next });
+    });
+
+    const oledSwitch = document.getElementById('switch-oled-shift');
+    oledSwitch.addEventListener('click', () => {
+      const next = oledSwitch.getAttribute('aria-checked') !== 'true';
+      oledSwitch.setAttribute('aria-checked', String(next));
+      onUpdateBehavior({ oledShiftEnabled: next });
+    });
+
+    document.getElementById('btn-clock-fmt-24h').addEventListener('click', () => {
+      onUpdateBehavior({ clockFormat: '24h' });
+      render();
+    });
+    document.getElementById('btn-clock-fmt-12h').addEventListener('click', () => {
+      onUpdateBehavior({ clockFormat: '12h' });
+      render();
+    });
+
+    const studioFlipSwitch = document.getElementById('switch-studio-flip-sound');
+    studioFlipSwitch.addEventListener('click', () => {
+      const next = studioFlipSwitch.getAttribute('aria-checked') !== 'true';
+      studioFlipSwitch.setAttribute('aria-checked', String(next));
+      onUpdateBehavior({ flipSoundEnabled: next });
     });
 
     const zenSwitch = document.getElementById('switch-zen-mode');

@@ -259,6 +259,61 @@ export function createAudioEngine() {
     }
   }
 
+  function playFlipClick() {
+    if (muted) return;
+    let audioCtx;
+    try {
+      audioCtx = ensureContext();
+    } catch {
+      return;
+    }
+    if (!audioCtx || audioCtx.state === 'suspended') return;
+
+    const now = audioCtx.currentTime;
+    const clickVol = Math.max(0.2, currentVolume);
+
+    // 1. Short crisp mechanical paper/plastic leaf snap (~18ms filtered noise)
+    const snapLength = Math.max(1, Math.floor(audioCtx.sampleRate * 0.018));
+    const snapBuf = audioCtx.createBuffer(1, snapLength, audioCtx.sampleRate);
+    const snapData = snapBuf.getChannelData(0);
+    for (let i = 0; i < snapLength; i++) {
+      const env = Math.pow(1 - i / snapLength, 2.2);
+      snapData[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const noiseSrc = audioCtx.createBufferSource();
+    noiseSrc.buffer = snapBuf;
+
+    const bandpass = audioCtx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.setValueAtTime(1750, now);
+    bandpass.Q.value = 1.4;
+
+    const noiseGain = audioCtx.createGain();
+    noiseGain.gain.setValueAtTime(0.14 * clickVol, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+
+    noiseSrc.connect(bandpass);
+    bandpass.connect(noiseGain);
+    noiseGain.connect(masterGain);
+    noiseSrc.start(now);
+
+    // 2. Subtle damped mechanical body thump (210 Hz -> 90 Hz over 28ms)
+    const thumpOsc = audioCtx.createOscillator();
+    const thumpGain = audioCtx.createGain();
+    thumpOsc.type = 'triangle';
+    thumpOsc.frequency.setValueAtTime(210, now);
+    thumpOsc.frequency.exponentialRampToValueAtTime(90, now + 0.028);
+
+    thumpGain.gain.setValueAtTime(0.08 * clickVol, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+
+    thumpOsc.connect(thumpGain);
+    thumpGain.connect(masterGain);
+    thumpOsc.start(now);
+    thumpOsc.stop(now + 0.035);
+  }
+
   function syncSettings({ track, volume, isMuted }) {
     currentVolume = Math.max(0, Math.min(1, Number(volume) ?? currentVolume));
     muted = Boolean(isMuted);
@@ -282,6 +337,7 @@ export function createAudioEngine() {
     setVolume,
     setMuted,
     playChime,
+    playFlipClick,
     syncSettings,
     destroy,
     getState: () => ({ track: currentTrack, volume: currentVolume, muted }),

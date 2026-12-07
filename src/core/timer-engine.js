@@ -63,9 +63,14 @@ export function generateSessionId() {
   return `kairo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+export function normalizeMode(mode) {
+  if (mode === 'countdown' || mode === 'flowtime' || mode === 'clock') return mode;
+  return 'pomodoro';
+}
+
 export function createInitialState(config = DEFAULT_TIMER_CONFIG, tagId = 'study', mode = 'pomodoro') {
   const normalized = normalizeTimerConfig(config);
-  const safeMode = mode === 'countdown' || mode === 'flowtime' ? mode : 'pomodoro';
+  const safeMode = normalizeMode(mode);
   return {
     status: 'idle',
     mode: safeMode,
@@ -84,7 +89,7 @@ export function createInitialState(config = DEFAULT_TIMER_CONFIG, tagId = 'study
 }
 
 export function setMode(state, mode) {
-  const safeMode = mode === 'countdown' || mode === 'flowtime' ? mode : 'pomodoro';
+  const safeMode = normalizeMode(mode);
   const pomodoroPhase = safeMode === 'pomodoro' ? 'focus' : state.pomodoroPhase;
   return {
     ...state,
@@ -185,8 +190,58 @@ export function formatClockParts(displayMs, mode) {
   const minutes = String(minutesNum).padStart(2, '0');
   const seconds = String(secondsNum).padStart(2, '0');
   const clockText = showHours ? `${hours}:${minutes}:${seconds}` : `${minutes}:${seconds}`;
+  const clockTextNoSec = showHours ? `${hours}:${minutes}` : `${minutes}m`;
 
-  return { hours, minutes, seconds, showHours, clockText, totalSeconds };
+  return { hours, minutes, seconds, showHours, clockText, clockTextNoSec, totalSeconds };
+}
+
+export function computeClockModeSnapshot(now = Date.now(), { format = '24h', lang = 'en' } = {}) {
+  const d = new Date(now);
+  const rawHours = d.getHours();
+  const mins = d.getMinutes();
+  const secs = d.getSeconds();
+
+  const is12h = format === '12h';
+  const displayHour = is12h ? (rawHours % 12 || 12) : rawHours;
+  const ampm = is12h ? (rawHours >= 12 ? 'PM' : 'AM') : '';
+
+  const hours = String(displayHour).padStart(2, '0');
+  const minutes = String(mins).padStart(2, '0');
+  const seconds = String(secs).padStart(2, '0');
+
+  let dateText = '';
+  try {
+    const locale = lang === 'es' ? 'es-ES' : 'en-US';
+    const rawDate = new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(d);
+    dateText = rawDate ? rawDate.charAt(0).toUpperCase() + rawDate.slice(1) : '';
+  } catch {
+    dateText = localDateKey(now);
+  }
+
+  return {
+    displayMs: 0,
+    progress: secs / 60,
+    liveFocusMs: 0,
+    liveBreakMs: 0,
+    currentBreakMs: 0,
+    isOvertimeComplete: false,
+    ampm,
+    dateText,
+    formatted: {
+      hours,
+      minutes,
+      seconds,
+      showHours: true,
+      clockText: `${hours}:${minutes}:${seconds}`,
+      clockTextNoSec: `${hours}:${minutes}`,
+      totalSeconds: rawHours * 3600 + mins * 60 + secs,
+    },
+  };
 }
 
 export function computeSnapshot(state, now = Date.now()) {
@@ -229,6 +284,8 @@ export function computeSnapshot(state, now = Date.now()) {
     liveBreakMs,
     currentBreakMs,
     isOvertimeComplete,
+    ampm: '',
+    dateText: '',
     formatted: formatClockParts(displayMs, state.mode),
   };
 }
@@ -350,7 +407,7 @@ export function hydrateRestoredState(savedState, fallbackConfig, fallbackTagId) 
     return createInitialState(fallbackConfig, fallbackTagId);
   }
   const config = normalizeTimerConfig(savedState.config || fallbackConfig);
-  const mode = savedState.mode === 'countdown' || savedState.mode === 'flowtime' ? savedState.mode : 'pomodoro';
+  const mode = normalizeMode(savedState.mode);
   const pomodoroPhase =
     savedState.pomodoroPhase === 'shortBreak' || savedState.pomodoroPhase === 'longBreak'
       ? savedState.pomodoroPhase

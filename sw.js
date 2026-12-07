@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kairo-static-v1';
+const CACHE_NAME = 'kairo-static-v2';
 
 const PRECACHE_ASSETS = [
   './',
@@ -21,6 +21,7 @@ const PRECACHE_ASSETS = [
   './src/core/db.js',
   './src/core/wake-lock.js',
   './src/core/audio-engine.js',
+  './src/core/oled-shift.js',
   './src/core/stats.js',
   './src/core/backup.js',
   './src/ui/toast.js',
@@ -32,6 +33,7 @@ const PRECACHE_ASSETS = [
   './src/ui/audio-popover.js',
   './src/ui/tag-manager.js',
   './src/ui/stats-modal.js',
+  './src/ui/side-panel.js',
 ];
 
 self.addEventListener('install', (event) => {

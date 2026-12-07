@@ -8,6 +8,7 @@ import {
   takeBreak,
   resumeFocus,
   computeSnapshot,
+  computeClockModeSnapshot,
   discardSession,
   completeOrFinishSession,
   hydrateRestoredState,
@@ -33,6 +34,7 @@ import {
 } from './core/db.js';
 import { createWakeLockManager } from './core/wake-lock.js';
 import { createAudioEngine } from './core/audio-engine.js';
+import { createOledShiftController } from './core/oled-shift.js';
 import { formatDurationCompact } from './core/stats.js';
 import { buildBackupPayload, validateAndParseBackup, exportBackupFile } from './core/backup.js';
 
@@ -45,6 +47,7 @@ import { createThemeStudio, THEME_META } from './ui/theme-studio.js';
 import { createAudioPopover } from './ui/audio-popover.js';
 import { createTagManager } from './ui/tag-manager.js';
 import { createStatsModal } from './ui/stats-modal.js';
+import { createSidePanel } from './ui/side-panel.js';
 
 async function bootstrap() {
   let prefs = loadPrefs();
@@ -68,10 +71,24 @@ async function bootstrap() {
   const langToggleLabel = document.getElementById('lang-toggle-label');
   const wakeLockBtn = document.getElementById('btn-wake-lock');
   const installBtn = document.getElementById('btn-install-pwa');
+  const fullscreenBtn = document.getElementById('btn-fullscreen');
+  const iconFsEnter = document.getElementById('icon-fs-enter');
+  const iconFsExit = document.getElementById('icon-fs-exit');
 
   const toast = createToast(document.getElementById('toast-banner'));
-  const clockRenderer = createClockRenderer();
   const audioEngine = createAudioEngine();
+  const oledShift = createOledShiftController({
+    targetEl: document.getElementById('clock-oled-wrapper'),
+    intervalMs: 60_000,
+  });
+
+  const clockRenderer = createClockRenderer({
+    onFlipTick: () => {
+      if (prefs.flipSoundEnabled && !prefs.audioMuted) {
+        audioEngine.playFlipClick();
+      }
+    },
+  });
 
   let controls;
   let themeStudio;
@@ -79,9 +96,10 @@ async function bootstrap() {
   let tagManager;
   let statsModal;
   let ritualOverlay;
+  let sidePanel;
   let zenMode;
 
-  function isAnyOverlayOpen() {
+  function isModalOrPopoverOpen() {
     return Boolean(
       (ritualOverlay && ritualOverlay.isOpen()) ||
       (themeStudio && themeStudio.isOpen()) ||
@@ -92,9 +110,17 @@ async function bootstrap() {
     );
   }
 
+  function isAnyOverlayOpen() {
+    return isModalOrPopoverOpen() || Boolean(sidePanel && sidePanel.isBlockingOverlay());
+  }
+
+  function isClockOrTimerRunning() {
+    return timerState.status === 'running' || timerState.status === 'break' || timerState.mode === 'clock';
+  }
+
   zenMode = createZenModeController({
     rootEl,
-    isTimerActive: () => timerState.status === 'running' || timerState.status === 'break',
+    isTimerActive: isClockOrTimerRunning,
     isOverlayOpen: isAnyOverlayOpen,
     isEnabled: () => prefs.zenModeEnabled,
     idleDelayMs: 3500,
@@ -114,11 +140,17 @@ async function bootstrap() {
     },
   });
 
+  function persistPrefs() {
+    savePrefs(prefs);
+  }
+
   function applyVisualPrefs() {
     rootEl.setAttribute('data-theme', prefs.theme);
     rootEl.setAttribute('data-clock-style', prefs.clockStyle);
+    rootEl.setAttribute('data-hide-seconds', String(Boolean(prefs.hideSeconds)));
     rootEl.style.setProperty('--bg-blur', `${prefs.bgBlur}px`);
     rootEl.style.setProperty('--bg-dim', (prefs.bgDim / 100).toFixed(2));
+    oledShift.setEnabled(prefs.oledShiftEnabled);
 
     const meta = THEME_META[prefs.theme] || THEME_META.bento;
     if (metaThemeColor) {
@@ -145,29 +177,44 @@ async function bootstrap() {
   }
 
   function updateDocumentTitle(snapshot) {
-    const { clockText } = snapshot.formatted;
-    if (timerState.status === 'idle') {
+    const timeStr = prefs.hideSeconds
+      ? snapshot.formatted.clockTextNoSec
+      : snapshot.formatted.clockText;
+
+    if (timerState.mode === 'clock') {
+      const suffix = snapshot.ampm ? ` ${snapshot.ampm}` : '';
+      document.title = t('app.titleClock', { time: `${timeStr}${suffix}` });
+    } else if (timerState.status === 'idle') {
       document.title = t('app.titleIdle');
     } else if (timerState.status === 'break') {
-      document.title = t('app.titleBreak', { time: clockText });
+      document.title = t('app.titleBreak', { time: timeStr });
     } else if (timerState.mode === 'pomodoro' && timerState.pomodoroPhase !== 'focus') {
-      document.title = t('app.titlePomodoroBreak', { time: clockText });
+      document.title = t('app.titlePomodoroBreak', { time: timeStr });
     } else {
-      document.title = t('app.titleRunning', { time: clockText });
+      document.title = t('app.titleRunning', { time: timeStr });
     }
   }
 
   function renderFrame({ animateFlip = false } = {}) {
     const now = Date.now();
-    const snapshot = computeSnapshot(timerState, now);
+    const isClockMode = timerState.mode === 'clock';
+    const snapshot = isClockMode
+      ? computeClockModeSnapshot(now, { format: prefs.clockFormat, lang: i18n.getLang() })
+      : computeSnapshot(timerState, now);
 
-    if (snapshot.isOvertimeComplete) {
+    if (!isClockMode && snapshot.isOvertimeComplete) {
       handleNaturalCompletion(now);
       return;
     }
 
     const subLabel = controls.render(snapshot);
-    clockRenderer.render(snapshot, { animateFlip, subLabel });
+    clockRenderer.render(snapshot, {
+      animateFlip,
+      subLabel,
+      hideSeconds: prefs.hideSeconds,
+      clockStyle: prefs.clockStyle,
+      minUnitLabel: t('clock.minUnit'),
+    });
     updateDocumentTitle(snapshot);
   }
 
@@ -189,7 +236,7 @@ async function bootstrap() {
 
       timerState = result.nextState;
       saveActiveSession(timerState);
-      await wakeLock.sync(false);
+      await wakeLock.sync(isClockOrTimerRunning());
       zenMode.sync();
 
       if (prefs.chimeEnabled) {
@@ -215,9 +262,42 @@ async function bootstrap() {
     }
   }
 
-  function persistPrefs() {
-    savePrefs(prefs);
+  async function resetCurrentBlock({ showToast = true } = {}) {
+    if (timerState.status === 'idle' || timerState.mode === 'clock') return;
+    timerState = discardSession(timerState);
+    saveActiveSession(timerState);
+    await wakeLock.sync(false);
+    zenMode.sync();
+    renderFrame({ animateFlip: false });
+    if (showToast) toast.show(t('toast.blockReset'));
   }
+
+  function syncFullscreenButton() {
+    const isFs = Boolean(document.fullscreenElement);
+    fullscreenBtn.classList.toggle('is-active', isFs);
+    fullscreenBtn.setAttribute('aria-pressed', String(isFs));
+    iconFsEnter.hidden = isFs;
+    iconFsExit.hidden = !isFs;
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        if (typeof rootEl.requestFullscreen !== 'function') {
+          toast.show(t('toast.fullscreenUnsupported'));
+          return;
+        }
+        await rootEl.requestFullscreen();
+      } else if (typeof document.exitFullscreen === 'function') {
+        await document.exitFullscreen();
+      }
+    } catch {
+      toast.show(t('toast.fullscreenUnsupported'));
+    }
+  }
+
+  fullscreenBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreenButton);
 
   // Build UI controllers
   ritualOverlay = createRitualOverlay({
@@ -225,15 +305,29 @@ async function bootstrap() {
     onOverlayToggle: () => zenMode.sync(),
   });
 
+  sidePanel = createSidePanel({
+    t,
+    getPrefs: () => prefs,
+    onTogglePin: () => {
+      prefs = { ...prefs, sidePanelPinned: !prefs.sidePanelPinned };
+      persistPrefs();
+    },
+    onToast: (msg) => toast.show(msg),
+    onPanelToggle: () => zenMode.sync(),
+  });
+
   controls = createControlsController({
     t,
     getState: () => timerState,
     getPrefs: () => prefs,
-    onSelectMode: (mode) => {
+    onSelectMode: async (mode) => {
       timerState = setMode(timerState, mode);
       prefs = { ...prefs, mode: timerState.mode };
       persistPrefs();
       renderFrame({ animateFlip: false });
+      await wakeLock.sync(isClockOrTimerRunning());
+      zenMode.sync();
+      if (timerState.mode === 'clock') startTickLoop();
     },
     onSelectPomodoroPhase: (phase) => {
       timerState = setPomodoroPhase(timerState, phase);
@@ -246,6 +340,7 @@ async function bootstrap() {
       renderFrame({ animateFlip: false });
     },
     onStart: async () => {
+      if (timerState.mode === 'clock') return;
       const isPomodoroRest = timerState.mode === 'pomodoro' && timerState.pomodoroPhase !== 'focus';
       if (prefs.ritualEnabled && !isPomodoroRest) {
         const proceed = await ritualOverlay.run({
@@ -315,13 +410,7 @@ async function bootstrap() {
 
       renderFrame({ animateFlip: false });
     },
-    onDiscard: async () => {
-      timerState = discardSession(timerState);
-      saveActiveSession(timerState);
-      await wakeLock.sync(false);
-      zenMode.sync();
-      renderFrame({ animateFlip: false });
-    },
+    onDiscard: () => resetCurrentBlock({ showToast: false }),
     onSkipPomodoroPhase: async () => {
       const nextCycle = timerState.pomodoroPhase === 'longBreak'
         ? 1
@@ -340,6 +429,26 @@ async function bootstrap() {
     onToggleRitual: () => {
       prefs = { ...prefs, ritualEnabled: !prefs.ritualEnabled };
       persistPrefs();
+      renderFrame({ animateFlip: false });
+    },
+    onToggleClockFormat: () => {
+      prefs = { ...prefs, clockFormat: prefs.clockFormat === '12h' ? '24h' : '12h' };
+      persistPrefs();
+      themeStudio.refreshIfOpen();
+      renderFrame({ animateFlip: false });
+    },
+    onToggleHideSeconds: () => {
+      prefs = { ...prefs, hideSeconds: !prefs.hideSeconds };
+      persistPrefs();
+      applyVisualPrefs();
+      themeStudio.refreshIfOpen();
+      renderFrame({ animateFlip: false });
+    },
+    onToggleOledShift: () => {
+      prefs = { ...prefs, oledShiftEnabled: !prefs.oledShiftEnabled };
+      persistPrefs();
+      applyVisualPrefs();
+      themeStudio.refreshIfOpen();
       renderFrame({ animateFlip: false });
     },
     onPopoverToggle: () => zenMode.sync(),
@@ -372,7 +481,6 @@ async function bootstrap() {
         };
         await saveBackground(entry);
         backgrounds = await getAllBackgrounds();
-        // Keep max 4 wallpapers locally to keep storage tidy
         while (backgrounds.length > 4) {
           const oldest = backgrounds.pop();
           if (oldest) await deleteBackground(oldest.id);
@@ -423,10 +531,20 @@ async function bootstrap() {
         ritualDurationSec: nextSec,
       };
       persistPrefs();
+      applyVisualPrefs();
+      audioPopover.refreshIfOpen();
       zenMode.sync();
+      renderFrame({ animateFlip: false });
     },
     onModalToggle: () => zenMode.sync(),
   });
+
+  function toggleAudioMute() {
+    prefs = { ...prefs, audioMuted: !prefs.audioMuted };
+    persistPrefs();
+    audioEngine.setMuted(prefs.audioMuted);
+    audioPopover.refreshIfOpen();
+  }
 
   audioPopover = createAudioPopover({
     t,
@@ -449,15 +567,19 @@ async function bootstrap() {
       persistPrefs();
       audioEngine.setVolume(vol);
     },
-    onToggleMute: () => {
-      prefs = { ...prefs, audioMuted: !prefs.audioMuted };
-      persistPrefs();
-      audioEngine.setMuted(prefs.audioMuted);
-      audioPopover.syncQuickControls();
-    },
+    onToggleMute: toggleAudioMute,
     onToggleChime: (enabled) => {
       prefs = { ...prefs, chimeEnabled: enabled };
       persistPrefs();
+    },
+    onToggleFlipSound: (enabled) => {
+      prefs = { ...prefs, flipSoundEnabled: enabled };
+      persistPrefs();
+      themeStudio.refreshIfOpen();
+      if (enabled && !prefs.audioMuted) audioEngine.playFlipClick();
+    },
+    onTestFlip: () => {
+      audioEngine.playFlipClick();
     },
     onTestChime: () => {
       audioEngine.playChime('focus');
@@ -518,7 +640,8 @@ async function bootstrap() {
       sessions = await getAllSessions();
     },
     onExportBackup: () => {
-      const payload = buildBackupPayload({ prefs, sessions });
+      const { notes, tasks } = sidePanel.getData();
+      const payload = buildBackupPayload({ prefs, sessions, notes, tasks });
       exportBackupFile(payload);
       toast.show(t('toast.exportSuccess'));
     },
@@ -536,6 +659,13 @@ async function bootstrap() {
         await bulkPutSessions(res.data.sessions);
         sessions = await getAllSessions();
 
+        if (res.data.hasNotes || res.data.hasTasks) {
+          sidePanel.restoreData({
+            nextNotes: res.data.hasNotes ? res.data.notes : undefined,
+            nextTasks: res.data.hasTasks ? res.data.tasks : undefined,
+          });
+        }
+
         if (res.data.preferences) {
           const mergedTags = res.data.tags.length > 0 ? res.data.tags : res.data.preferences.tags;
           prefs = {
@@ -550,6 +680,7 @@ async function bootstrap() {
           langToggleLabel.textContent = prefs.lang.toUpperCase();
           applyVisualPrefs();
           tagManager.syncActivePill();
+          sidePanel.refreshLang();
           if (timerState.status === 'idle') {
             timerState = createInitialState(prefs.timerConfig, prefs.activeTagId, prefs.mode);
           }
@@ -578,6 +709,7 @@ async function bootstrap() {
     themeStudio.refreshIfOpen();
     audioPopover.refreshIfOpen();
     statsModal.refreshIfOpen();
+    sidePanel.refreshLang();
     renderFrame({ animateFlip: false });
   }
 
@@ -600,7 +732,7 @@ async function bootstrap() {
     prefs = { ...prefs, wakeLockEnabled: nextEnabled };
     persistPrefs();
 
-    const isTimerActive = timerState.status === 'running' || timerState.status === 'break';
+    const isTimerActive = isClockOrTimerRunning();
     const acquired = await wakeLock.setEnabled(nextEnabled, isTimerActive);
     if (nextEnabled) {
       toast.show(acquired || !isTimerActive ? t('toast.wakeLockOn') : t('toast.wakeLockError'));
@@ -629,10 +761,16 @@ async function bootstrap() {
     deferredInstallPrompt = null;
   });
 
-  // Keyboard shortcuts (Space to start/break/resume, M to mute, Escape to close)
+  function isEditableTarget(target) {
+    if (!target) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target.isContentEditable);
+  }
+
+  // Keyboard shortcuts (Space, R, N, F, M, Escape) — strictly ignored when typing in inputs/textareas
   document.addEventListener('keydown', (e) => {
-    const tagName = e.target?.tagName;
-    if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return;
+    if (isEditableTarget(e.target)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     if (e.key === 'Escape') {
       controls.closeConfigPopover();
@@ -640,16 +778,34 @@ async function bootstrap() {
       tagManager.close();
       themeStudio.close();
       statsModal.close();
+      if (sidePanel.isBlockingOverlay()) sidePanel.close();
       return;
     }
 
-    if (e.code === 'Space' && !isAnyOverlayOpen()) {
+    if (isModalOrPopoverOpen()) return;
+
+    const lower = e.key.toLowerCase();
+
+    if (e.code === 'Space') {
+      if (sidePanel.isBlockingOverlay() || timerState.mode === 'clock') return;
       e.preventDefault();
       if (timerState.status === 'idle') document.getElementById('btn-start-session').click();
       else if (timerState.status === 'running') document.getElementById('btn-take-break').click();
       else if (timerState.status === 'break') document.getElementById('btn-resume-session').click();
-    } else if ((e.key === 'm' || e.key === 'M') && prefs.audioTrack !== 'none' && !isAnyOverlayOpen()) {
-      document.getElementById('btn-quick-mute').click();
+    } else if (lower === 'r') {
+      if (sidePanel.isBlockingOverlay() || timerState.mode === 'clock' || timerState.status === 'idle') return;
+      e.preventDefault();
+      resetCurrentBlock({ showToast: true });
+    } else if (lower === 'n') {
+      e.preventDefault();
+      sidePanel.toggle();
+    } else if (lower === 'f') {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if (lower === 'm') {
+      e.preventDefault();
+      toggleAudioMute();
+      toast.show(prefs.audioMuted ? t('toast.audioMuted') : t('toast.audioUnmuted'));
     }
   });
 
@@ -658,7 +814,7 @@ async function bootstrap() {
   let fallbackInterval = null;
 
   function tickRAF() {
-    if (timerState.status === 'idle') {
+    if (timerState.status === 'idle' && timerState.mode !== 'clock') {
       rafId = null;
       return;
     }
@@ -669,12 +825,12 @@ async function bootstrap() {
   }
 
   function startTickLoop() {
-    if (rafId === null && timerState.status !== 'idle') {
+    if (rafId === null && (timerState.status !== 'idle' || timerState.mode === 'clock')) {
       rafId = requestAnimationFrame(tickRAF);
     }
     if (fallbackInterval === null) {
       fallbackInterval = setInterval(() => {
-        if (timerState.status !== 'idle') {
+        if (timerState.status !== 'idle' || timerState.mode === 'clock') {
           renderFrame({ animateFlip: document.visibilityState === 'visible' });
         }
       }, 1000);
@@ -703,9 +859,10 @@ async function bootstrap() {
   applyVisualPrefs();
   tagManager.syncActivePill();
   audioPopover.syncQuickControls();
-  await wakeLock.setEnabled(prefs.wakeLockEnabled, timerState.status !== 'idle');
+  syncFullscreenButton();
+  await wakeLock.setEnabled(prefs.wakeLockEnabled, isClockOrTimerRunning());
   renderFrame({ animateFlip: false });
-  if (timerState.status !== 'idle') {
+  if (timerState.status !== 'idle' || timerState.mode === 'clock') {
     startTickLoop();
     zenMode.sync();
   }

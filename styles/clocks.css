@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CLOCK FACES: FLIP CLOCK, DIGITAL MINIMAL, PROGRESS RING
+   CLOCK FACES: 3D SPLIT-FLAP FLIP CLOCK, DIGITAL MINIMAL, PROGRESS RING
    ========================================================================== */
 
 .clock-container {
@@ -8,6 +8,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
+  transform: translate3d(var(--oled-x, 0px), var(--oled-y, 0px), 0);
+  transition: transform 2.4s ease-in-out;
+  will-change: transform;
 }
 
 .clock-face {
@@ -22,8 +26,72 @@
   display: flex;
 }
 
+/* Date banner above Standby Clock */
+.clock-date-banner {
+  font-size: clamp(0.86rem, 1.8vw, 1.05rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.clock-date-banner[hidden] {
+  display: none;
+}
+
+/* Current Focus task pinned directly below clock */
+.current-focus-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(520px, 90vw);
+  padding: 6px 14px 6px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.current-focus-banner[hidden] {
+  display: none;
+}
+
+.current-focus-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.current-focus-check:hover {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.current-focus-check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.current-focus-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* --------------------------------------------------------------------------
-   1. FLIP CLOCK (Classic Mechanical Split-Flap)
+   1. FLIP CLOCK (True 4-Layer 3D Split-Flap Physics)
    -------------------------------------------------------------------------- */
 .clock-flip {
   --flip-w: clamp(106px, 28vw, 210px);
@@ -40,6 +108,29 @@
   --flip-h: clamp(102px, 27vw, 212px);
   --flip-font: clamp(2.6rem, 10.5vw, 6.8rem);
   gap: clamp(6px, 1.5vw, 14px);
+}
+
+/* Hide seconds cleanly while preserving 2-card scale when !has-hours */
+[data-hide-seconds="true"] .clock-flip .flip-unit[data-unit="seconds"],
+[data-hide-seconds="true"] .clock-flip .flip-colon--seconds {
+  display: none;
+}
+
+[data-hide-seconds="true"] .clock-flip.has-hours {
+  --flip-w: clamp(106px, 28vw, 210px);
+  --flip-h: clamp(134px, 34vw, 256px);
+  --flip-font: clamp(3.6rem, 15vw, 8.6rem);
+  gap: clamp(8px, 2vw, 20px);
+}
+
+/* Shrink Flip Clock slightly when Bento Side Panel is docked on desktop */
+@media (min-width: 1024px) {
+  [data-panel-open="true"][data-panel-pinned="true"] .clock-flip.has-hours {
+    --flip-w: clamp(92px, 14vw, 152px);
+    --flip-h: clamp(118px, 18vw, 192px);
+    --flip-font: clamp(3rem, 7vw, 5.8rem);
+    gap: clamp(6px, 1.2vw, 12px);
+  }
 }
 
 @media (orientation: landscape) and (max-height: 580px) {
@@ -60,7 +151,8 @@
   width: var(--flip-w);
   height: var(--flip-h);
   border-radius: var(--flip-radius);
-  perspective: 960px;
+  perspective: 600px;
+  transform-style: preserve-3d;
   box-shadow: var(--shadow-card);
   font-family: var(--font-display);
   font-weight: 700;
@@ -103,7 +195,23 @@
   animation: colonBreath 2s ease-in-out infinite;
 }
 
-/* Split-flap layers */
+.clock-side-badge,
+.minimal-side-badge {
+  font-family: var(--font-display);
+  font-size: clamp(0.85rem, 2.2vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  align-self: flex-end;
+  padding-bottom: 10px;
+}
+
+.clock-side-badge[hidden],
+.minimal-side-badge[hidden] {
+  display: none;
+}
+
+/* 4-Layer Split-Flap Anatomy */
 .flip-half {
   position: absolute;
   left: 0;
@@ -129,6 +237,27 @@
   background: var(--flip-card-bottom);
 }
 
+.flip-static-top {
+  z-index: 1;
+}
+
+.flip-static-bottom {
+  z-index: 1;
+}
+
+.flip-static-bottom::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.52), rgba(0, 0, 0, 0.12));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flip-unit.is-flipping .flip-static-bottom::after {
+  animation: staticBottomShade 490ms linear forwards;
+}
+
 .flip-digit {
   position: absolute;
   left: 0;
@@ -150,34 +279,60 @@
   top: -100%;
 }
 
-/* Animated flaps */
+/* Mobile Leaves (Layers 3 & 4) with dynamic shadow overlays */
 .flip-flap {
   z-index: 3;
   transform-style: preserve-3d;
   pointer-events: none;
-  opacity: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.flip-flap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .flip-flap--top {
   transform-origin: center bottom;
 }
 
+.flip-flap--top::after {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.62));
+  opacity: 0;
+}
+
 .flip-flap--bottom {
   transform-origin: center top;
-  transform: rotateX(90deg);
+  transform: perspective(600px) rotateX(90deg);
+}
+
+.flip-flap--bottom::after {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0.06));
+  opacity: 1;
 }
 
 .flip-unit.is-flipping .flip-flap--top {
-  opacity: 1;
-  animation: flipTopDown 240ms var(--ease-flap) forwards;
+  visibility: visible;
+  animation: flipTopFall 235ms cubic-bezier(0.45, 0.05, 0.85, 0.45) forwards;
+}
+
+.flip-unit.is-flipping .flip-flap--top::after {
+  animation: flipTopShadow 235ms ease-in forwards;
 }
 
 .flip-unit.is-flipping .flip-flap--bottom {
-  opacity: 1;
-  animation: flipBottomDown 240ms var(--ease-flap-bottom) 220ms forwards;
+  visibility: visible;
+  animation: flipBottomLand 255ms cubic-bezier(0.16, 0.84, 0.32, 1) 230ms both;
 }
 
-/* Mechanical center hinge & notches */
+.flip-unit.is-flipping .flip-flap--bottom::after {
+  animation: flipBottomShadow 255ms ease-out 230ms both;
+}
+
+/* Mechanical center hinge & side pins */
 .flip-hinge {
   position: absolute;
   left: 0;
@@ -186,8 +341,9 @@
   height: 2px;
   transform: translateY(-50%);
   background: var(--flip-hinge);
-  z-index: 5;
+  z-index: 6;
   pointer-events: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .flip-hinge::before,
@@ -195,8 +351,8 @@
   content: "";
   position: absolute;
   top: 50%;
-  width: 5px;
-  height: 12px;
+  width: 6px;
+  height: 14px;
   transform: translateY(-50%);
   background: var(--flip-hinge);
   border-radius: 2px;
@@ -210,26 +366,38 @@
   right: 0;
 }
 
-@keyframes flipTopDown {
+@keyframes flipTopFall {
   0% {
-    transform: rotateX(0deg);
-    filter: brightness(1);
+    transform: perspective(600px) rotateX(0deg);
   }
   100% {
-    transform: rotateX(-90deg);
-    filter: brightness(0.7);
+    transform: perspective(600px) rotateX(-90deg);
   }
 }
 
-@keyframes flipBottomDown {
+@keyframes flipBottomLand {
   0% {
-    transform: rotateX(90deg);
-    filter: brightness(0.75);
+    transform: perspective(600px) rotateX(90deg);
   }
   100% {
-    transform: rotateX(0deg);
-    filter: brightness(1);
+    transform: perspective(600px) rotateX(0deg);
   }
+}
+
+@keyframes flipTopShadow {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes flipBottomShadow {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes staticBottomShade {
+  0% { opacity: 0; }
+  48% { opacity: 0.72; }
+  100% { opacity: 0; }
 }
 
 /* --------------------------------------------------------------------------
@@ -259,6 +427,14 @@
   font-size: clamp(3.2rem, 15vw, 9.8rem);
 }
 
+[data-hide-seconds="true"] .minimal-seconds-group {
+  display: none;
+}
+
+[data-hide-seconds="true"] .clock-minimal.has-hours .minimal-readout {
+  font-size: clamp(4.6rem, 21vw, 12.2rem);
+}
+
 @media (orientation: landscape) and (max-height: 580px) {
   .minimal-readout {
     font-size: clamp(4rem, 32vh, 8.8rem);
@@ -286,6 +462,12 @@
 
 [data-status="running"] .minimal-sep {
   animation: colonBreath 2s ease-in-out infinite;
+}
+
+.minimal-side-badge {
+  margin-left: 10px;
+  padding-bottom: 0;
+  align-self: baseline;
 }
 
 /* --------------------------------------------------------------------------
@@ -390,8 +572,14 @@
 @media (prefers-reduced-motion: reduce) {
   .flip-unit.is-flipping .flip-flap--top,
   .flip-unit.is-flipping .flip-flap--bottom,
+  .flip-unit.is-flipping .flip-flap--top::after,
+  .flip-unit.is-flipping .flip-flap--bottom::after,
+  .flip-unit.is-flipping .flip-static-bottom::after,
   [data-status="running"] .flip-colon span,
   [data-status="running"] .minimal-sep {
     animation: none;
+  }
+  .clock-container {
+    transition: none;
   }
 }

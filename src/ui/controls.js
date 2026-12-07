@@ -14,11 +14,15 @@ export function createControlsController({
   onDiscard,
   onSkipPomodoroPhase,
   onToggleRitual,
+  onToggleClockFormat,
+  onToggleHideSeconds,
+  onToggleOledShift,
   onPopoverToggle,
 }) {
   const modeTabsEl = document.getElementById('mode-tabs');
   const modeButtons = Array.from(modeTabsEl.querySelectorAll('.mode-tab'));
 
+  const actionRowEl = document.getElementById('action-row');
   const startBtn = document.getElementById('btn-start-session');
   const takeBreakBtn = document.getElementById('btn-take-break');
   const resumeBtn = document.getElementById('btn-resume-session');
@@ -31,7 +35,12 @@ export function createControlsController({
   const ritualLabel = document.getElementById('ritual-toggle-label');
   const skipPhaseBtn = document.getElementById('btn-skip-pomodoro-phase');
 
+  const standbyFormatBtn = document.getElementById('btn-standby-format');
+  const standbySecondsBtn = document.getElementById('btn-standby-seconds');
+  const standbyOledBtn = document.getElementById('btn-standby-oled');
+
   const phaseLabelEl = document.getElementById('phase-label');
+  const tagSelectorBtn = document.getElementById('btn-tag-selector');
   const cycleDotsEl = document.getElementById('pomodoro-cycle-dots');
   const liveStripEl = document.getElementById('session-live-strip');
   const liveFocusPill = document.getElementById('live-focus-pill');
@@ -230,6 +239,9 @@ export function createControlsController({
   configBtn.addEventListener('click', toggleConfigPopover);
   closeConfigBtn.addEventListener('click', closeConfigPopover);
   ritualBtn.addEventListener('click', onToggleRitual);
+  standbyFormatBtn.addEventListener('click', onToggleClockFormat);
+  standbySecondsBtn.addEventListener('click', onToggleHideSeconds);
+  standbyOledBtn.addEventListener('click', onToggleOledShift);
 
   document.addEventListener('pointerdown', (e) => {
     if (!configPopover.hidden && !configPopover.contains(e.target) && !configBtn.contains(e.target)) {
@@ -240,14 +252,15 @@ export function createControlsController({
   function render(snapshot) {
     const state = getState();
     const prefs = getPrefs();
+    const isClockMode = state.mode === 'clock';
     const isIdle = state.status === 'idle';
     const isRunning = state.status === 'running';
     const isBreak = state.status === 'break';
     const isPomodoroRest = state.mode === 'pomodoro' && state.pomodoroPhase !== 'focus';
 
-    document.documentElement.setAttribute('data-status', state.status);
+    document.documentElement.setAttribute('data-status', isClockMode ? 'running' : state.status);
 
-    // Mode tabs visible when idle
+    // Mode tabs visible when idle (including Clock standby mode)
     modeTabsEl.hidden = !isIdle;
     modeButtons.forEach((btn) => {
       const m = btn.getAttribute('data-mode');
@@ -257,25 +270,44 @@ export function createControlsController({
     });
 
     // Action buttons visibility
-    startBtn.hidden = !isIdle;
+    actionRowEl.hidden = isClockMode;
+    startBtn.hidden = !isIdle || isClockMode;
     startBtn.textContent = isPomodoroRest ? t('controls.startBreak') : t('controls.start');
-    takeBreakBtn.hidden = !isRunning;
-    resumeBtn.hidden = !isBreak;
-    finishBtn.hidden = isIdle || isPomodoroRest;
-    discardBtn.hidden = isIdle;
+    takeBreakBtn.hidden = !isRunning || isClockMode;
+    resumeBtn.hidden = !isBreak || isClockMode;
+    finishBtn.hidden = isIdle || isPomodoroRest || isClockMode;
+    discardBtn.hidden = isIdle || isClockMode;
 
     secondaryTogglesEl.hidden = !isIdle && !isPomodoroRest;
-    configBtn.hidden = !isIdle;
-    ritualBtn.hidden = !isIdle || isPomodoroRest;
-    skipPhaseBtn.hidden = !isPomodoroRest;
+    configBtn.hidden = !isIdle || isClockMode;
+    ritualBtn.hidden = !isIdle || isPomodoroRest || isClockMode;
+    skipPhaseBtn.hidden = !isPomodoroRest || isClockMode;
+
+    // Standby Clock quick pills
+    standbyFormatBtn.hidden = !isClockMode;
+    standbySecondsBtn.hidden = !isClockMode;
+    standbyOledBtn.hidden = !isClockMode;
+    if (isClockMode) {
+      standbyFormatBtn.textContent = prefs.clockFormat === '12h' ? t('clock.format12h') : t('clock.format24h');
+      standbySecondsBtn.textContent = prefs.hideSeconds ? t('clock.showSeconds') : t('clock.hideSeconds');
+      standbySecondsBtn.classList.toggle('is-active', prefs.hideSeconds);
+      standbyOledBtn.textContent = t('clock.oledShort');
+      standbyOledBtn.classList.toggle('is-active', prefs.oledShiftEnabled);
+      standbyOledBtn.setAttribute('aria-pressed', String(prefs.oledShiftEnabled));
+    }
 
     ritualBtn.classList.toggle('is-active', prefs.ritualEnabled);
     ritualBtn.setAttribute('aria-pressed', String(prefs.ritualEnabled));
     ritualLabel.textContent = prefs.ritualEnabled ? t('controls.ritualOn') : t('controls.ritualToggle');
 
+    // Tag pill hidden in Standby Clock mode
+    tagSelectorBtn.hidden = isClockMode;
+
     // Phase label
     let phaseText = '';
-    if (isBreak) {
+    if (isClockMode) {
+      phaseText = t('phase.standbyClock');
+    } else if (isBreak) {
       phaseText = t('phase.breakPaused');
     } else if (state.mode === 'flowtime') {
       phaseText = isIdle ? t('phase.ready') : t('phase.flow');
@@ -306,7 +338,7 @@ export function createControlsController({
     }
 
     // Live break / accumulated focus strip
-    const showStrip = !isIdle && (isBreak || state.breakCount > 0 || snapshot.liveBreakMs > 0);
+    const showStrip = !isClockMode && !isIdle && (isBreak || state.breakCount > 0 || snapshot.liveBreakMs > 0);
     liveStripEl.hidden = !showStrip;
     if (showStrip) {
       liveFocusPill.textContent = t('controls.focusAccumulated', {

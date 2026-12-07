@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-theme="bento" data-clock-style="flip" data-status="idle" data-custom-bg="false" data-zen="idle">
+<html lang="en" data-theme="bento" data-clock-style="flip" data-status="idle" data-custom-bg="false" data-zen="idle" data-hide-seconds="false" data-panel-open="false" data-panel-pinned="true">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#131517" id="meta-theme-color">
-  <meta name="description" content="Kairo — Local-first, offline Focus & Study Timer PWA with anti-freeze timing, Pomodoro, Countdown, Flowtime, custom backgrounds, and procedural Web Audio soundscapes.">
+  <meta name="description" content="Kairo — Local-first, offline Focus & Study Timer PWA with anti-freeze timing, Pomodoro, Countdown, Flowtime, Standby Clock, custom backgrounds, and procedural Web Audio soundscapes.">
   <title>Kairo — Focus &amp; Study Timer</title>
 
   <link rel="manifest" href="./manifest.json">
@@ -65,6 +65,13 @@
           </svg>
         </button>
 
+        <button type="button" class="pill-btn is-icon-only" id="btn-side-panel" aria-expanded="false" data-i18n-aria="nav.sidePanel" data-i18n-title="nav.sidePanel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M7 9h3"/><path d="M7 13h3"/>
+          </svg>
+          <span class="btn-badge-dot" id="side-panel-badge" hidden></span>
+        </button>
+
         <button type="button" class="pill-btn is-icon-only" id="btn-theme-studio" aria-expanded="false" data-i18n-aria="nav.theme" data-i18n-title="nav.theme">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
@@ -77,128 +84,219 @@
           </svg>
         </button>
 
+        <button type="button" class="pill-btn is-icon-only pill-desktop-only" id="btn-fullscreen" aria-pressed="false" data-i18n-aria="nav.fullscreen" data-i18n-title="nav.fullscreen">
+          <svg id="icon-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+          </svg>
+          <svg id="icon-fs-exit" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
+          </svg>
+        </button>
+
         <button type="button" class="pill-btn" id="btn-lang-toggle" data-i18n-aria="nav.language" data-i18n-title="nav.language">
           <span id="lang-toggle-label">EN</span>
         </button>
       </nav>
     </header>
 
-    <!-- Main Clock Stage -->
-    <main class="stage" id="main-stage">
-      <div class="stage-meta zen-hide" id="stage-meta">
-        <div class="phase-badge" id="phase-badge">
-          <span class="phase-dot"></span>
-          <span id="phase-label">Deep focus</span>
+    <!-- Workspace Body (Main Stage + Collapsible Bento Side Panel) -->
+    <div class="workspace-body" id="workspace-body">
+      <div class="workspace-main">
+        <!-- Main Clock Stage -->
+        <main class="stage" id="main-stage">
+          <div class="stage-meta zen-hide" id="stage-meta">
+            <div class="phase-badge" id="phase-badge">
+              <span class="phase-dot"></span>
+              <span id="phase-label">Deep focus</span>
+            </div>
+
+            <div class="cycle-dots" id="pomodoro-cycle-dots" aria-label="Pomodoro cycles"></div>
+
+            <button type="button" class="tag-selector-pill" id="btn-tag-selector" data-i18n-aria="tags.selectLabel">
+              <span class="tag-dot" id="active-tag-dot"></span>
+              <span id="active-tag-name">Study</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Clock Face Viewport -->
+          <div class="clock-viewport" id="clock-viewport" aria-live="off">
+            <div class="clock-container" id="clock-oled-wrapper">
+              <!-- Clock Standby Date & AM/PM Header -->
+              <div class="clock-date-banner" id="clock-date-banner" hidden></div>
+
+              <!-- 1. Flip Clock (4-layer Split-Flap per card) -->
+              <div class="clock-face clock-face--flip clock-flip" id="clock-flip" aria-label="Flip clock">
+                <div class="flip-unit" data-unit="hours" id="flip-unit-hours">
+                  <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">00</div></div>
+                  <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
+                  <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
+                  <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
+                  <div class="flip-hinge"></div>
+                </div>
+                <div class="flip-colon flip-colon--hours" aria-hidden="true"><span></span><span></span></div>
+
+                <div class="flip-unit" data-unit="minutes" id="flip-unit-minutes">
+                  <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">25</div></div>
+                  <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">25</div></div>
+                  <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">25</div></div>
+                  <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">25</div></div>
+                  <div class="flip-hinge"></div>
+                </div>
+                <div class="flip-colon flip-colon--seconds" aria-hidden="true"><span></span><span></span></div>
+
+                <div class="flip-unit" data-unit="seconds" id="flip-unit-seconds">
+                  <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">00</div></div>
+                  <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
+                  <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
+                  <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
+                  <div class="flip-hinge"></div>
+                </div>
+
+                <span class="clock-side-badge" id="flip-side-badge" hidden></span>
+              </div>
+
+              <!-- 2. Digital Minimal -->
+              <div class="clock-face clock-face--minimal clock-minimal" id="clock-minimal">
+                <div class="minimal-readout">
+                  <span class="minimal-hours-group"><span id="minimal-hours">00</span><span class="minimal-sep">:</span></span>
+                  <span id="minimal-minutes">25</span>
+                  <span class="minimal-seconds-group"><span class="minimal-sep">:</span><span id="minimal-seconds">00</span></span>
+                  <span class="minimal-side-badge" id="minimal-side-badge" hidden></span>
+                </div>
+              </div>
+
+              <!-- 3. Progress Ring -->
+              <div class="clock-face clock-face--ring clock-ring" id="clock-ring">
+                <svg class="ring-svg" viewBox="0 0 320 320" aria-hidden="true">
+                  <g class="ring-ticks" id="ring-ticks-group"></g>
+                  <circle class="ring-track" cx="160" cy="160" r="134"></circle>
+                  <circle class="ring-progress" id="ring-progress-circle" cx="160" cy="160" r="134"></circle>
+                </svg>
+                <div class="ring-center">
+                  <div class="ring-time" id="ring-time-text">25:00</div>
+                  <div class="ring-sub" id="ring-sub-text">Deep focus</div>
+                </div>
+              </div>
+
+              <!-- Active "Current Focus" Task pinned cleanly under the clock -->
+              <div class="current-focus-banner" id="current-focus-banner" hidden>
+                <button type="button" class="current-focus-check" id="btn-complete-current-focus" aria-label="Complete focused task">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                </button>
+                <span class="current-focus-label" id="current-focus-label"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Break / Session Strip -->
+          <div class="session-live-strip" id="session-live-strip" hidden>
+            <span id="live-focus-pill"></span>
+            <span aria-hidden="true">·</span>
+            <span id="live-break-pill"></span>
+          </div>
+        </main>
+
+        <!-- Bottom Controls -->
+        <footer class="control-dock zen-hide" id="control-dock">
+          <div class="mode-tabs" id="mode-tabs" role="tablist" aria-label="Timer modes">
+            <button type="button" role="tab" class="mode-tab is-active" id="tab-mode-pomodoro" data-mode="pomodoro" aria-selected="true" data-i18n="mode.pomodoro">Pomodoro</button>
+            <button type="button" role="tab" class="mode-tab" id="tab-mode-countdown" data-mode="countdown" aria-selected="false" data-i18n="mode.countdown">Countdown</button>
+            <button type="button" role="tab" class="mode-tab" id="tab-mode-flowtime" data-mode="flowtime" aria-selected="false" data-i18n="mode.flowtime">Flowtime</button>
+            <button type="button" role="tab" class="mode-tab" id="tab-mode-clock" data-mode="clock" aria-selected="false" data-i18n="mode.clock">Clock</button>
+          </div>
+
+          <div class="action-row" id="action-row">
+            <button type="button" class="btn-primary" id="btn-start-session" data-i18n="controls.start">Start focus</button>
+            <button type="button" class="btn-secondary" id="btn-take-break" hidden data-i18n="controls.takeBreak">Take a break</button>
+            <button type="button" class="btn-primary" id="btn-resume-session" hidden data-i18n="controls.resume">Resume focus</button>
+            <button type="button" class="btn-secondary" id="btn-finish-session" hidden data-i18n="controls.finish">Finish &amp; save</button>
+            <button type="button" class="btn-ghost btn-danger-soft" id="btn-discard-session" hidden data-i18n="controls.discard">Discard</button>
+          </div>
+
+          <div class="secondary-toggles" id="secondary-toggles">
+            <button type="button" class="pill-btn" id="btn-timer-config" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+              </svg>
+              <span data-i18n="controls.configure">Adjust durations</span>
+            </button>
+
+            <button type="button" class="pill-btn" id="btn-ritual-toggle" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22c4.97 0 9-4.03 9-9-4.97 0-9 4.03-9 9Z"/><path d="M12 22c-4.97 0-9-4.03-9-9 4.97 0 9 4.03 9 9Z"/><path d="M12 13V2"/><path d="m16 6-4-4-4 4"/>
+              </svg>
+              <span id="ritual-toggle-label" data-i18n="controls.ritualToggle">Start ritual</span>
+            </button>
+
+            <button type="button" class="pill-btn" id="btn-skip-pomodoro-phase" hidden data-i18n="phase.skipPhase">Skip phase</button>
+
+            <!-- Clock Standby Quick Pills -->
+            <button type="button" class="pill-btn" id="btn-standby-format" hidden>24h</button>
+            <button type="button" class="pill-btn" id="btn-standby-seconds" hidden>Hide seconds</button>
+            <button type="button" class="pill-btn" id="btn-standby-oled" hidden>OLED</button>
+          </div>
+        </footer>
+      </div>
+
+      <!-- Collapsible Side Panel (Quick Notes + Mini Session To-Do) -->
+      <div class="side-panel-backdrop" id="side-panel-backdrop" hidden></div>
+      <aside class="side-panel" id="side-panel" aria-label="Notes and tasks" hidden>
+        <div class="side-panel-header">
+          <h2 class="side-panel-title" data-i18n="panel.title">Notes &amp; Tasks</h2>
+          <div class="side-panel-header-actions">
+            <button type="button" class="pill-btn is-icon-only pill-desktop-only" id="btn-panel-pin" aria-pressed="true" data-i18n-aria="panel.pin" data-i18n-title="panel.pin">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+              </svg>
+            </button>
+            <button type="button" class="pill-btn is-icon-only" id="btn-panel-close" data-i18n-aria="panel.close" data-i18n-title="panel.close">✕</button>
+          </div>
         </div>
 
-        <div class="cycle-dots" id="pomodoro-cycle-dots" aria-label="Pomodoro cycles"></div>
-
-        <button type="button" class="tag-selector-pill" id="btn-tag-selector" data-i18n-aria="tags.selectLabel">
-          <span class="tag-dot" id="active-tag-dot"></span>
-          <span id="active-tag-name">Study</span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m6 9 6 6 6-6"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Clock Face Viewport -->
-      <div class="clock-viewport" id="clock-viewport" aria-live="off">
-        <div class="clock-container">
-          <!-- 1. Flip Clock -->
-          <div class="clock-face clock-face--flip clock-flip" id="clock-flip" aria-label="Flip clock">
-            <div class="flip-unit" data-unit="hours" id="flip-unit-hours">
-              <div class="flip-half flip-half--top"><div class="flip-digit" data-role="static-top">00</div></div>
-              <div class="flip-half flip-half--bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
-              <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
-              <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
-              <div class="flip-hinge"></div>
+        <div class="side-panel-body">
+          <!-- Brain Dump Quick Notes -->
+          <section class="panel-card">
+            <div class="panel-card-head">
+              <h3 class="section-label" style="margin:0;" data-i18n="panel.notesTitle">Quick Notes</h3>
+              <span class="panel-saved-badge" id="notes-saved-badge" data-i18n="panel.notesSaved">Saved</span>
             </div>
-            <div class="flip-colon flip-colon--hours" aria-hidden="true"><span></span><span></span></div>
-
-            <div class="flip-unit" data-unit="minutes" id="flip-unit-minutes">
-              <div class="flip-half flip-half--top"><div class="flip-digit" data-role="static-top">25</div></div>
-              <div class="flip-half flip-half--bottom"><div class="flip-digit" data-role="static-bottom">25</div></div>
-              <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">25</div></div>
-              <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">25</div></div>
-              <div class="flip-hinge"></div>
+            <textarea class="notes-textarea" id="quick-notes-textarea" rows="5" data-i18n-placeholder="panel.notesPlaceholder" placeholder="Brain dump stray thoughts here..."></textarea>
+            <div class="panel-card-actions">
+              <button type="button" class="pill-btn" style="height:30px;padding:0 11px;font-size:0.78rem;" id="btn-notes-copy" data-i18n="panel.copyAll">Copy all</button>
+              <button type="button" class="pill-btn btn-danger-soft" style="height:30px;padding:0 11px;font-size:0.78rem;" id="btn-notes-clear" data-i18n="panel.clear">Clear</button>
             </div>
-            <div class="flip-colon" aria-hidden="true"><span></span><span></span></div>
+          </section>
 
-            <div class="flip-unit" data-unit="seconds" id="flip-unit-seconds">
-              <div class="flip-half flip-half--top"><div class="flip-digit" data-role="static-top">00</div></div>
-              <div class="flip-half flip-half--bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
-              <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
-              <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
-              <div class="flip-hinge"></div>
+          <!-- Mini Session To-Do -->
+          <section class="panel-card">
+            <div class="panel-card-head">
+              <h3 class="section-label" style="margin:0;" data-i18n="panel.tasksTitle">Session Tasks</h3>
+              <span class="panel-saved-badge" id="tasks-counter-badge">0/0</span>
             </div>
-          </div>
-
-          <!-- 2. Digital Minimal -->
-          <div class="clock-face clock-face--minimal clock-minimal" id="clock-minimal">
-            <div class="minimal-readout">
-              <span class="minimal-hours-group"><span id="minimal-hours">00</span><span class="minimal-sep">:</span></span>
-              <span id="minimal-minutes">25</span><span class="minimal-sep">:</span><span id="minimal-seconds">00</span>
+            <div class="tasks-progress-track">
+              <div class="tasks-progress-fill" id="tasks-progress-fill" style="width:0%;"></div>
             </div>
-          </div>
-
-          <!-- 3. Progress Ring -->
-          <div class="clock-face clock-face--ring clock-ring" id="clock-ring">
-            <svg class="ring-svg" viewBox="0 0 320 320" aria-hidden="true">
-              <g class="ring-ticks" id="ring-ticks-group"></g>
-              <circle class="ring-track" cx="160" cy="160" r="134"></circle>
-              <circle class="ring-progress" id="ring-progress-circle" cx="160" cy="160" r="134"></circle>
-            </svg>
-            <div class="ring-center">
-              <div class="ring-time" id="ring-time-text">25:00</div>
-              <div class="ring-sub" id="ring-sub-text">Deep focus</div>
-            </div>
-          </div>
+            <form class="task-add-form" id="form-new-task">
+              <input type="text" class="input-box" id="input-new-task" maxlength="120" data-i18n-placeholder="panel.taskPlaceholder" placeholder="Add a quick task...">
+              <button type="submit" class="btn-primary" id="btn-add-task" style="height:38px;padding:0 14px;font-size:0.82rem;" data-i18n="panel.addTask">Add</button>
+            </form>
+            <div class="tasks-list" id="tasks-list"></div>
+          </section>
         </div>
-      </div>
+      </aside>
+    </div>
 
-      <!-- Live Break / Session Strip -->
-      <div class="session-live-strip" id="session-live-strip" hidden>
-        <span id="live-focus-pill"></span>
-        <span aria-hidden="true">·</span>
-        <span id="live-break-pill"></span>
-      </div>
-    </main>
-
-    <!-- Bottom Controls -->
-    <footer class="control-dock zen-hide" id="control-dock">
-      <div class="mode-tabs" id="mode-tabs" role="tablist" aria-label="Timer modes">
-        <button type="button" role="tab" class="mode-tab is-active" id="tab-mode-pomodoro" data-mode="pomodoro" aria-selected="true" data-i18n="mode.pomodoro">Pomodoro</button>
-        <button type="button" role="tab" class="mode-tab" id="tab-mode-countdown" data-mode="countdown" aria-selected="false" data-i18n="mode.countdown">Countdown</button>
-        <button type="button" role="tab" class="mode-tab" id="tab-mode-flowtime" data-mode="flowtime" aria-selected="false" data-i18n="mode.flowtime">Flowtime</button>
-      </div>
-
-      <div class="action-row" id="action-row">
-        <button type="button" class="btn-primary" id="btn-start-session" data-i18n="controls.start">Start focus</button>
-        <button type="button" class="btn-secondary" id="btn-take-break" hidden data-i18n="controls.takeBreak">Take a break</button>
-        <button type="button" class="btn-primary" id="btn-resume-session" hidden data-i18n="controls.resume">Resume focus</button>
-        <button type="button" class="btn-secondary" id="btn-finish-session" hidden data-i18n="controls.finish">Finish &amp; save</button>
-        <button type="button" class="btn-ghost btn-danger-soft" id="btn-discard-session" hidden data-i18n="controls.discard">Discard</button>
-      </div>
-
-      <div class="secondary-toggles" id="secondary-toggles">
-        <button type="button" class="pill-btn" id="btn-timer-config" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
-          </svg>
-          <span data-i18n="controls.configure">Adjust durations</span>
-        </button>
-
-        <button type="button" class="pill-btn" id="btn-ritual-toggle" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 22c4.97 0 9-4.03 9-9-4.97 0-9 4.03-9 9Z"/><path d="M12 22c-4.97 0-9-4.03-9-9 4.97 0 9 4.03 9 9Z"/><path d="M12 13V2"/><path d="m16 6-4-4-4 4"/>
-          </svg>
-          <span id="ritual-toggle-label" data-i18n="controls.ritualToggle">Start ritual</span>
-        </button>
-
-        <button type="button" class="pill-btn" id="btn-skip-pomodoro-phase" hidden data-i18n="phase.skipPhase">Skip phase</button>
-      </div>
-    </footer>
+    <!-- Subtle desktop edge tab when Side Panel is closed -->
+    <button type="button" class="side-edge-tab zen-hide" id="btn-side-tab" data-i18n-aria="nav.sidePanel" data-i18n-title="nav.sidePanel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
   </div>
 
   <!-- Popover: Timer Duration Configuration -->
@@ -233,9 +331,16 @@
       <span data-i18n="audio.chimeLabel">Gentle completion chime</span>
       <button type="button" role="switch" class="switch-btn" id="switch-chime-enabled" aria-checked="true"></button>
     </div>
+    <div class="toggle-line" style="padding-top:2px;">
+      <span data-i18n="audio.flipSoundLabel">Flip leaf sound</span>
+      <button type="button" role="switch" class="switch-btn" id="switch-flip-sound" aria-checked="false"></button>
+    </div>
     <div class="action-row" style="justify-content:space-between;margin-top:6px;">
       <button type="button" class="pill-btn" id="btn-popover-mute" data-i18n="audio.mute">Quick mute</button>
-      <button type="button" class="pill-btn" id="btn-test-chime" data-i18n="audio.testChime">Preview chime</button>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="pill-btn" id="btn-test-flip" data-i18n="audio.testFlip">Test click</button>
+        <button type="button" class="pill-btn" id="btn-test-chime" data-i18n="audio.testChime">Preview chime</button>
+      </div>
     </div>
   </section>
 

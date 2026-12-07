@@ -5,6 +5,8 @@ export function createAudioPopover({
   onVolumeChange,
   onToggleMute,
   onToggleChime,
+  onToggleFlipSound,
+  onTestFlip,
   onTestChime,
   onPopoverToggle,
 }) {
@@ -19,7 +21,9 @@ export function createAudioPopover({
   const volumeSlider = document.getElementById('slider-audio-volume');
   const volumeValEl = document.getElementById('audio-volume-val');
   const chimeSwitch = document.getElementById('switch-chime-enabled');
+  const flipSoundSwitch = document.getElementById('switch-flip-sound');
   const popoverMuteBtn = document.getElementById('btn-popover-mute');
+  const testFlipBtn = document.getElementById('btn-test-flip');
   const testChimeBtn = document.getElementById('btn-test-chime');
 
   function positionPopover() {
@@ -66,6 +70,7 @@ export function createAudioPopover({
     volumeValEl.textContent = `${pct}%`;
 
     chimeSwitch.setAttribute('aria-checked', String(prefs.chimeEnabled));
+    flipSoundSwitch.setAttribute('aria-checked', String(prefs.flipSoundEnabled));
     popoverMuteBtn.textContent = prefs.audioMuted ? t('audio.unmute') : t('audio.mute');
     popoverMuteBtn.classList.toggle('is-active', prefs.audioMuted);
 
@@ -75,8 +80,8 @@ export function createAudioPopover({
   function syncQuickControls() {
     const prefs = getPrefs();
     const hasAudio = prefs.audioTrack !== 'none';
-    triggerBtn.classList.toggle('is-active', hasAudio && !prefs.audioMuted);
-    quickMuteBtn.hidden = !hasAudio;
+    triggerBtn.classList.toggle('is-active', (hasAudio || prefs.flipSoundEnabled) && !prefs.audioMuted);
+    quickMuteBtn.hidden = !hasAudio && !prefs.flipSoundEnabled;
     quickMuteBtn.classList.toggle('is-active', prefs.audioMuted);
     quickMuteBtn.setAttribute('aria-pressed', String(prefs.audioMuted));
     iconUnmuted.hidden = prefs.audioMuted;
@@ -127,6 +132,14 @@ export function createAudioPopover({
     onToggleChime(next);
   });
 
+  flipSoundSwitch.addEventListener('click', () => {
+    const next = flipSoundSwitch.getAttribute('aria-checked') !== 'true';
+    flipSoundSwitch.setAttribute('aria-checked', String(next));
+    onToggleFlipSound(next);
+    syncQuickControls();
+  });
+
+  testFlipBtn.addEventListener('click', onTestFlip);
   testChimeBtn.addEventListener('click', onTestChime);
 
   document.addEventListener('pointerdown', (e) => {

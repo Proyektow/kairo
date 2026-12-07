@@ -9,10 +9,12 @@ import {
   takeBreak,
   resumeFocus,
   computeSnapshot,
+  computeClockModeSnapshot,
   completeOrFinishSession,
   localDateKey,
   hydrateRestoredState,
 } from '../src/core/timer-engine.js';
+import { computeNextOledOffset } from '../src/core/oled-shift.js';
 
 describe('Timer Engine — Anti-Freeze & Core Modes', () => {
   it('calculates remaining time accurately across large background Date.now() sleep jumps', () => {
@@ -155,5 +157,41 @@ describe('Timer Engine — Anti-Freeze & Core Modes', () => {
   it('formats localDateKey using local calendar fields', () => {
     const d = new Date(2026, 4, 7, 23, 55, 0); // May 7, 2026 local
     assert.equal(localDateKey(d.getTime()), '2026-05-07');
+  });
+
+  it('computes Standby Clock snapshots in 24h and 12h formats with localized dates', () => {
+    const afternoon = new Date(2026, 11, 7, 15, 4, 9).getTime(); // Dec 7, 2026 15:04:09
+    const snap24 = computeClockModeSnapshot(afternoon, { format: '24h', lang: 'es' });
+    assert.equal(snap24.formatted.hours, '15');
+    assert.equal(snap24.formatted.minutes, '04');
+    assert.equal(snap24.formatted.seconds, '09');
+    assert.equal(snap24.formatted.clockTextNoSec, '15:04');
+    assert.equal(snap24.ampm, '');
+    assert.ok(snap24.dateText.length > 6);
+
+    const snap12 = computeClockModeSnapshot(afternoon, { format: '12h', lang: 'en' });
+    assert.equal(snap12.formatted.hours, '03');
+    assert.equal(snap12.ampm, 'PM');
+
+    const midnight = new Date(2026, 11, 7, 0, 15, 0).getTime();
+    const snapMid = computeClockModeSnapshot(midnight, { format: '12h', lang: 'en' });
+    assert.equal(snapMid.formatted.hours, '12');
+    assert.equal(snapMid.ampm, 'AM');
+  });
+
+  it('keeps OLED burn-in shift strictly within [-6, 6] and always moves from previous position', () => {
+    let prev = { x: 0, y: 0 };
+    for (let i = 0; i < 40; i++) {
+      const next = computeNextOledOffset(prev);
+      assert.ok(next.x >= -6 && next.x <= 6);
+      assert.ok(next.y >= -6 && next.y <= 6);
+      assert.ok(next.x !== prev.x || next.y !== prev.y);
+      prev = next;
+    }
+
+    // Even when RNG returns exact same coordinates, guarantees displacement
+    const forced = computeNextOledOffset({ x: 6, y: 6 }, () => 0.9999);
+    assert.ok(forced.x >= -6 && forced.x <= 6);
+    assert.ok(forced.x !== 6 || forced.y !== 6);
   });
 });

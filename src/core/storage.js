@@ -1,8 +1,10 @@
 import { detectBrowserLang } from '../i18n/i18n.js';
-import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from './timer-engine.js';
+import { DEFAULT_TIMER_CONFIG, normalizeMode, normalizeTimerConfig } from './timer-engine.js';
 
 export const PREFS_STORAGE_KEY = 'kairo_prefs_v1';
 export const ACTIVE_SESSION_KEY = 'kairo_active_session_v1';
+export const NOTES_STORAGE_KEY = 'kairo_notes_v1';
+export const TASKS_STORAGE_KEY = 'kairo_tasks_v1';
 
 export const VALID_THEMES = [
   'amoled',
@@ -43,6 +45,11 @@ export function createDefaultPrefs() {
     audioVolume: 0.45,
     audioMuted: false,
     chimeEnabled: true,
+    flipSoundEnabled: false,
+    clockFormat: '24h',
+    hideSeconds: false,
+    oledShiftEnabled: false,
+    sidePanelPinned: true,
     zenModeEnabled: true,
     mode: 'pomodoro',
     activeTagId: 'study',
@@ -100,8 +107,13 @@ export function normalizePrefs(raw) {
     audioVolume: Number(numClamp(raw.audioVolume, 0, 1, defaults.audioVolume).toFixed(2)),
     audioMuted: Boolean(raw.audioMuted),
     chimeEnabled: raw.chimeEnabled === undefined ? defaults.chimeEnabled : Boolean(raw.chimeEnabled),
+    flipSoundEnabled: Boolean(raw.flipSoundEnabled),
+    clockFormat: raw.clockFormat === '12h' ? '12h' : '24h',
+    hideSeconds: Boolean(raw.hideSeconds),
+    oledShiftEnabled: Boolean(raw.oledShiftEnabled),
+    sidePanelPinned: raw.sidePanelPinned === undefined ? defaults.sidePanelPinned : Boolean(raw.sidePanelPinned),
     zenModeEnabled: raw.zenModeEnabled === undefined ? defaults.zenModeEnabled : Boolean(raw.zenModeEnabled),
-    mode: raw.mode === 'countdown' || raw.mode === 'flowtime' ? raw.mode : 'pomodoro',
+    mode: normalizeMode(raw.mode),
     activeTagId,
     timerConfig: normalizeTimerConfig(raw.timerConfig || defaults.timerConfig),
     tags: finalTags,
@@ -145,6 +157,58 @@ export function saveActiveSession(state) {
     }
   } catch {
     // Ignore storage errors cleanly
+  }
+}
+
+export function loadNotes() {
+  try {
+    const raw = localStorage.getItem(NOTES_STORAGE_KEY);
+    return typeof raw === 'string' ? raw : '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveNotes(text) {
+  try {
+    localStorage.setItem(NOTES_STORAGE_KEY, typeof text === 'string' ? text : '');
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function normalizeTasks(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  let hasFocus = false;
+  const out = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : null;
+    const text = typeof item.text === 'string' && item.text.trim() ? item.text.trim().slice(0, 120) : null;
+    if (!id || !text) continue;
+    const done = Boolean(item.done);
+    const isFocused = Boolean(item.isFocused) && !hasFocus;
+    if (isFocused) hasFocus = true;
+    out.push({ id, text, done, isFocused });
+  }
+  return out;
+}
+
+export function loadTasks() {
+  try {
+    const raw = localStorage.getItem(TASKS_STORAGE_KEY);
+    if (!raw) return [];
+    return normalizeTasks(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+export function saveTasks(tasks) {
+  try {
+    localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(normalizeTasks(tasks)));
+  } catch {
+    // Ignore storage quota errors
   }
 }
 

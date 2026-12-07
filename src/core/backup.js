@@ -1,7 +1,7 @@
-import { normalizePrefs, normalizeTag } from './storage.js';
+import { normalizePrefs, normalizeTag, normalizeTasks } from './storage.js';
 import { localDateKey } from './timer-engine.js';
 
-export function buildBackupPayload({ prefs, sessions }) {
+export function buildBackupPayload({ prefs, sessions, notes = '', tasks = [] }) {
   const { useCustomBg, activeBgId, ...portablePrefs } = prefs;
   return {
     app: 'kairo',
@@ -10,6 +10,8 @@ export function buildBackupPayload({ prefs, sessions }) {
     preferences: portablePrefs,
     tags: Array.isArray(prefs.tags) ? prefs.tags : [],
     sessions: Array.isArray(sessions) ? sessions : [],
+    notes: typeof notes === 'string' ? notes : '',
+    tasks: normalizeTasks(tasks),
   };
 }
 
@@ -80,6 +82,10 @@ export function validateAndParseBackup(jsonText) {
       preferences: mergedPrefs,
       tags: rawTags,
       sessions: validSessions,
+      hasNotes: typeof parsed.notes === 'string',
+      notes: typeof parsed.notes === 'string' ? parsed.notes : '',
+      hasTasks: Array.isArray(parsed.tasks),
+      tasks: Array.isArray(parsed.tasks) ? normalizeTasks(parsed.tasks) : [],
     },
   };
 }
