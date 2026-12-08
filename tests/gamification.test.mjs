@@ -17,7 +17,7 @@ import {
   redeemRealReward,
 } from '../src/core/gamification.js';
 import { addPreset, removePreset } from '../src/core/presets.js';
-import { createDefaultPrefs } from '../src/core/storage.js';
+import { createDefaultPrefs, normalizePrefs } from '../src/core/storage.js';
 import { buildBackupPayload, validateAndParseBackup } from '../src/core/backup.js';
 
 describe('Midnight Session Splitter', () => {
@@ -359,5 +359,19 @@ describe('Presets & Backup v2 Serialization', () => {
     assert.equal(v1Parsed.ok, true);
     assert.equal(v1Parsed.data.hasGamification, false);
     assert.equal(v1Parsed.data.hasPresets, false);
+  });
+
+  it('defaults gamifiedSceneEnabled to true and gamifiedSceneSize to wide while respecting explicit user overrides', () => {
+    const def = createDefaultPrefs();
+    assert.equal(def.gamifiedSceneEnabled, true);
+    assert.equal(def.gamifiedSceneSize, 'wide');
+
+    const empty = normalizePrefs({});
+    assert.equal(empty.gamifiedSceneEnabled, true);
+    assert.equal(empty.gamifiedSceneSize, 'wide');
+
+    const custom = normalizePrefs({ gamifiedSceneEnabled: false, gamifiedSceneSize: 'compact' });
+    assert.equal(custom.gamifiedSceneEnabled, false);
+    assert.equal(custom.gamifiedSceneSize, 'compact');
   });
 });

@@ -236,6 +236,13 @@ export function createThemeStudio({
           </div>
           <button type="button" role="switch" class="switch-btn" id="switch-gamified-scene" aria-checked="${String(prefs.gamifiedSceneEnabled)}"></button>
         </div>
+        <div class="toggle-line" id="row-scene-size" ${prefs.gamifiedSceneEnabled ? '' : 'hidden'}>
+          <span>${t('studio.sceneSizeLabel')}</span>
+          <div class="mode-tabs" style="padding:3px;">
+            <button type="button" class="mode-tab ${prefs.gamifiedSceneSize !== 'compact' ? 'is-active' : ''}" id="btn-scene-size-wide" style="height:28px;padding:0 10px;font-size:0.74rem;">${t('scene.sizeWide')}</button>
+            <button type="button" class="mode-tab ${prefs.gamifiedSceneSize === 'compact' ? 'is-active' : ''}" id="btn-scene-size-compact" style="height:28px;padding:0 10px;font-size:0.74rem;">${t('scene.sizeCompact')}</button>
+          </div>
+        </div>
         <div class="toggle-line">
           <div>
             <div>${t('studio.rpgSystemLabel')}</div>
@@ -390,6 +397,19 @@ export function createThemeStudio({
       onUpdateBehavior({ gamifiedSceneEnabled: next });
       render();
     });
+
+    const sizeWideBtn = document.getElementById('btn-scene-size-wide');
+    const sizeCompactBtn = document.getElementById('btn-scene-size-compact');
+    if (sizeWideBtn && sizeCompactBtn) {
+      sizeWideBtn.addEventListener('click', () => {
+        onUpdateBehavior({ gamifiedSceneSize: 'wide' });
+        render();
+      });
+      sizeCompactBtn.addEventListener('click', () => {
+        onUpdateBehavior({ gamifiedSceneSize: 'compact' });
+        render();
+      });
+    }
 
     const rpgSwitch = document.getElementById('switch-rpg-system');
     rpgSwitch.addEventListener('click', () => {

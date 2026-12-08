@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kairo-static-v3';
+const CACHE_NAME = 'kairo-static-v4';
 
 const PRECACHE_ASSETS = [
   './',
@@ -37,6 +37,8 @@ const PRECACHE_ASSETS = [
   './src/ui/tag-manager.js',
   './src/ui/stats-modal.js',
   './src/ui/side-panel.js',
+  './src/ui/scene-art.js',
+  './src/ui/scene-particles.js',
   './src/ui/scene-renderer.js',
   './src/ui/rpg-panel.js',
   './src/ui/presets-bar.js',

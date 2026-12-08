@@ -107,7 +107,7 @@
 }
 
 /* ==========================================================================
-   GAMIFIED SCENE MODULE (COMPACT BENTO CARD + SIDE-BY-SIDE ON DESKTOP/LANDSCAPE)
+   GAMIFIED SCENE MODULE (PANORAMIC GLASS TERRARIUM + RESPONSIVE STAGE)
    ========================================================================== */
 .stage-center {
   width: 100%;
@@ -115,22 +115,53 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(10px, 2vh, 18px);
+  gap: clamp(10px, 2vh, 20px);
 }
 
 .gamified-scene-card {
-  width: min(400px, 94vw);
-  padding: 9px 11px;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  --scene-glow: rgba(232, 111, 58, 0.28);
+  width: min(440px, 94vw);
+  padding: 10px 12px;
+  border-radius: calc(var(--radius-xl) - 2px);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
   border: 1px solid var(--surface-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    var(--shadow-card),
+    0 0 38px -14px var(--scene-glow);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   flex-shrink: 0;
+  transition:
+    width var(--dur-base) var(--ease-out-expo),
+    box-shadow var(--dur-med) ease;
+}
+
+.gamified-scene-card[data-active-scene="botany"] {
+  --scene-glow: rgba(52, 211, 153, 0.34);
+}
+
+.gamified-scene-card[data-active-scene="expedition"] {
+  --scene-glow: rgba(56, 189, 248, 0.34);
+}
+
+.gamified-scene-card[data-active-scene="companion"] {
+  --scene-glow: rgba(245, 158, 11, 0.35);
+}
+
+.gamified-scene-card[data-active-scene="rpg"] {
+  --scene-glow: rgba(239, 68, 68, 0.38);
+}
+
+[data-theme="matcha"] .gamified-scene-card,
+[data-theme="nordic"] .gamified-scene-card {
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-card),
+    0 0 30px -12px var(--scene-glow);
 }
 
 .gamified-scene-card[hidden] {
@@ -141,7 +172,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -156,10 +187,10 @@
 }
 
 .scene-tab-btn {
-  height: 24px;
-  padding: 0 7px;
+  height: 25px;
+  padding: 0 8px;
   border-radius: var(--radius-pill);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 600;
   white-space: nowrap;
   color: var(--text-secondary);
@@ -171,8 +202,16 @@
   color: var(--accent-contrast);
 }
 
-.scene-option-btn {
-  height: 24px;
+.scene-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.scene-option-btn,
+.scene-size-btn {
+  height: 25px;
   padding: 0 9px;
   border-radius: var(--radius-pill);
   background: var(--surface-elevated);
@@ -181,23 +220,40 @@
   font-weight: 600;
   white-space: nowrap;
   color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.scene-option-btn:hover {
+.scene-option-btn:hover,
+.scene-size-btn:hover {
   background: var(--surface-hover);
+}
+
+.scene-size-btn[aria-pressed="true"] {
+  border-color: var(--accent);
 }
 
 .scene-canvas-box {
   position: relative;
   width: 100%;
-  height: 96px;
-  border-radius: var(--radius-md);
+  height: 196px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--surface-elevated);
-  border: 1px solid var(--surface-border);
+  background: #0d131a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 12px 26px rgba(0, 0, 0, 0.34),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: height var(--dur-base) var(--ease-out-expo);
+}
+
+[data-theme="matcha"] .scene-canvas-box,
+[data-theme="nordic"] .scene-canvas-box {
+  border-color: rgba(15, 23, 42, 0.16);
 }
 
 .scene-svg {
@@ -206,12 +262,21 @@
   display: block;
 }
 
+.scene-particles-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .scene-caption-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
@@ -223,7 +288,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--text-primary);
@@ -231,113 +296,371 @@
   font-weight: 600;
 }
 
+.boss-hp-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .boss-hp-track {
-  width: 76px;
-  height: 7px;
+  position: relative;
+  width: 96px;
+  height: 9px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
   overflow: hidden;
 }
 
 .boss-hp-fill {
   height: 100%;
   border-radius: var(--radius-pill);
-  background: #ef4444;
+  background: linear-gradient(90deg, #dc2626 0%, #ef4444 55%, #f97316 100%);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
   transition: width 0.35s linear;
 }
 
-@media (min-width: 900px), (orientation: landscape) and (max-height: 580px) {
+/* Desktop / Tablet Horizontal Split (55% Clock / 45% Terrarium in Wide mode) */
+@media (min-width: 900px) {
+  [data-scene-enabled="true"] .stage {
+    max-width: 1180px;
+  }
   .stage-center:has(#gamified-scene-card:not([hidden])) {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 14px 24px;
+    gap: 16px 28px;
   }
   .stage-center:has(#gamified-scene-card:not([hidden])) .clock-viewport {
     width: auto;
   }
-  .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
-    width: min(350px, 92vw);
+  [data-scene-size="wide"] .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
+    width: clamp(390px, 42vw, 510px);
+    padding: 11px 13px;
+  }
+  [data-scene-size="wide"] .scene-canvas-box {
+    height: clamp(210px, 31vh, 270px);
+  }
+  [data-scene-size="compact"] .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
+    width: min(335px, 90vw);
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  [data-scene-size="compact"] .scene-canvas-box {
+    height: 112px;
   }
 }
 
-@media (orientation: landscape) and (max-height: 580px) {
-  .stage-center:has(#gamified-scene-card:not([hidden])) {
-    gap: 8px 14px;
+@media (min-width: 1024px) {
+  [data-panel-open="true"][data-panel-pinned="true"][data-scene-enabled="true"][data-scene-size="wide"] .stage-center {
     flex-wrap: nowrap;
+    gap: 14px 18px;
   }
-  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-container {
+  [data-panel-open="true"][data-panel-pinned="true"][data-scene-enabled="true"][data-scene-size="wide"] .clock-flip {
+    --flip-w: clamp(96px, 11.8vw, 152px);
+    --flip-h: clamp(120px, 15vw, 186px);
+    --flip-font: clamp(3.2rem, 5.4vw, 6rem);
+    gap: clamp(5px, 0.9vw, 12px);
+  }
+  [data-panel-open="true"][data-panel-pinned="true"][data-scene-enabled="true"][data-scene-size="wide"] .clock-flip.has-hours {
+    --flip-w: clamp(78px, 9.6vw, 122px);
+    --flip-h: clamp(98px, 12.2vw, 152px);
+    --flip-font: clamp(2.4rem, 4.2vw, 4.6rem);
     gap: 5px;
   }
-  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-flip {
-    --flip-w: clamp(90px, 16vw, 136px);
-    --flip-h: clamp(104px, 28vh, 146px);
-    --flip-font: clamp(2.8rem, 13vh, 4.8rem);
+  [data-panel-open="true"][data-panel-pinned="true"][data-scene-enabled="true"][data-scene-size="wide"] .gamified-scene-card {
+    width: clamp(305px, 28vw, 376px);
+  }
+  [data-panel-open="true"][data-panel-pinned="true"][data-scene-enabled="true"][data-scene-size="wide"] .scene-canvas-box {
+    height: clamp(180px, 25vh, 226px);
+  }
+}
+
+/* Mobile Portrait (32%-38% protagonist terrarium stage above/below Flip Clock without scroll) */
+@media (max-width: 899px) and (orientation: portrait) {
+  [data-scene-enabled="true"] .app-shell {
+    gap: 4px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  [data-scene-enabled="true"] .workspace-main {
     gap: 6px;
   }
-  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-flip.has-hours {
-    --flip-w: clamp(74px, 12.5vw, 114px);
-    --flip-h: clamp(92px, 26vh, 132px);
-    --flip-font: clamp(2.3rem, 11vh, 4.1rem);
+  [data-scene-enabled="true"] .stage {
+    gap: 6px;
+    padding: 0;
+  }
+  [data-scene-enabled="true"] .stage-meta {
+    gap: 5px 8px;
+    min-height: 28px;
+  }
+  [data-scene-enabled="true"] .stage-center {
+    gap: 8px;
+  }
+  [data-scene-enabled="true"] .clock-container {
+    gap: 7px;
+  }
+  [data-scene-enabled="true"] .control-dock {
+    gap: 6px;
+  }
+  [data-scene-enabled="true"] .mode-tab {
+    height: 34px;
+    font-size: 0.8rem;
+  }
+  [data-scene-enabled="true"] .btn-primary {
+    height: 42px;
+  }
+  [data-scene-enabled="true"][data-scene-size="wide"] .clock-flip {
+    --flip-w: clamp(82px, 22vw, 118px);
+    --flip-h: clamp(96px, 24.5vw, 136px);
+    --flip-font: clamp(2.7rem, 10.5vw, 4.5rem);
+    gap: 7px;
+  }
+  [data-scene-enabled="true"][data-scene-size="wide"] .clock-flip.has-hours {
+    --flip-w: clamp(66px, 17vw, 94px);
+    --flip-h: clamp(82px, 21vw, 112px);
+    --flip-font: clamp(2rem, 7.8vw, 3.4rem);
     gap: 5px;
   }
-  .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
-    width: min(296px, 40vw);
-    padding: 6px 9px;
+  [data-scene-enabled="true"][data-scene-size="wide"] .gamified-scene-card {
+    width: min(440px, 94vw);
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  [data-scene-enabled="true"][data-scene-size="wide"] .scene-canvas-box {
+    height: clamp(190px, 26.5dvh, 236px);
+  }
+  [data-scene-enabled="true"][data-scene-size="compact"] .gamified-scene-card {
+    width: min(390px, 94vw);
+    padding: 7px 10px;
     gap: 5px;
+  }
+  [data-scene-enabled="true"][data-scene-size="compact"] .scene-canvas-box {
+    height: 102px;
+  }
+}
+
+/* Mobile Landscape (Balanced Side-by-Side inside compact height) */
+@media (orientation: landscape) and (max-height: 580px) {
+  [data-scene-enabled="true"] .app-shell {
+    gap: 4px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  [data-scene-enabled="true"] .stage {
+    gap: 4px;
+  }
+  [data-scene-enabled="true"] .mode-tab {
+    height: 32px;
+    font-size: 0.78rem;
+  }
+  [data-scene-enabled="true"] .control-dock .pill-btn {
+    height: 30px;
+    font-size: 0.75rem;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 14px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-viewport {
+    width: auto;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-container {
+    gap: 4px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-flip {
+    --flip-w: clamp(80px, 14vw, 120px);
+    --flip-h: clamp(92px, 24vh, 128px);
+    --flip-font: clamp(2.4rem, 11vh, 4.1rem);
+    gap: 5px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-flip.has-hours,
+  [data-scene-enabled="true"] .clock-flip.has-hours {
+    --flip-w: clamp(64px, 11vw, 98px);
+    --flip-h: clamp(76px, 20vh, 106px);
+    --flip-font: clamp(1.9rem, 9vh, 3.2rem);
+    gap: 4px;
+  }
+  [data-scene-size="wide"] .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
+    width: min(370px, 46vw);
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  [data-scene-size="wide"] .scene-canvas-box {
+    height: clamp(102px, 31dvh, 130px);
+  }
+  [data-scene-size="compact"] .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
+    width: min(275px, 38vw);
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  [data-scene-size="compact"] .scene-canvas-box {
+    height: 76px;
   }
   .stage-center:has(#gamified-scene-card:not([hidden])) .scene-tab-btn {
     padding: 0 5px;
     font-size: 0.66rem;
     height: 22px;
   }
-  .scene-canvas-box {
-    height: 68px;
+  .stage-center:has(#gamified-scene-card:not([hidden])) .scene-option-btn,
+  .stage-center:has(#gamified-scene-card:not([hidden])) .scene-size-btn {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 0.66rem;
   }
 }
 
-/* Lightweight 60fps CSS scene animations */
-@keyframes plantSway {
-  0%, 100% { transform: rotate(-1.6deg); }
-  50% { transform: rotate(1.6deg); }
+/* ==========================================================================
+   ORGANIC 60FPS MICRO-ANIMATIONS (WAAPI PlaybackRate Glides on Pause/Resume)
+   ========================================================================== */
+@keyframes swayTrunk {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.4deg); }
+}
+
+@keyframes swayBranchA {
+  0%, 100% { transform: rotate(-2.2deg); }
+  50% { transform: rotate(2.4deg); }
+}
+
+@keyframes swayBranchB {
+  0%, 100% { transform: rotate(2deg); }
+  50% { transform: rotate(-2.4deg); }
 }
 
 @keyframes parallaxDriftSlow {
   0% { transform: translateX(0); }
-  100% { transform: translateX(-40px); }
+  100% { transform: translateX(-28px); }
 }
 
 @keyframes parallaxDriftMid {
   0% { transform: translateX(0); }
-  100% { transform: translateX(-70px); }
+  100% { transform: translateX(-38px); }
+}
+
+@keyframes hikerBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.4px); }
+}
+
+@keyframes hikerStrideA {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(9deg); }
+}
+
+@keyframes hikerStrideB {
+  0%, 100% { transform: rotate(9deg); }
+  50% { transform: rotate(-9deg); }
+}
+
+@keyframes companionBreathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.022); }
+}
+
+@keyframes eyeBlink {
+  0%, 44%, 48%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(0.1); }
+}
+
+@keyframes earTwitch {
+  0%, 72%, 78%, 100% { transform: rotate(0deg); }
+  75% { transform: rotate(4deg); }
+}
+
+@keyframes tailSway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(4deg); }
 }
 
 @keyframes steamFloat {
-  0% { transform: translateY(2px); opacity: 0.25; }
-  50% { transform: translateY(-4px); opacity: 0.7; }
-  100% { transform: translateY(-9px); opacity: 0.1; }
+  0% { transform: translateY(2px); opacity: 0.28; }
+  50% { transform: translateY(-5px); opacity: 0.78; }
+  100% { transform: translateY(-11px); opacity: 0.08; }
 }
 
 @keyframes bossHover {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+  50% { transform: translateY(-4.5px); }
 }
 
-.plant-sway-group {
-  transform-origin: 150px 92px;
+@keyframes wingFlap {
+  0%, 100% { transform: scaleX(1) rotate(0deg); }
+  50% { transform: scaleX(0.86) rotate(-5deg); }
 }
 
-.is-animating .plant-sway-group {
-  animation: plantSway 4.2s ease-in-out infinite;
+@keyframes capeWave {
+  0%, 100% { transform: skewX(0deg); }
+  50% { transform: skewX(-4deg); }
 }
 
-.is-animating .parallax-far {
+@keyframes strikeBurst {
+  0% { opacity: 0; transform: scale(0.55) rotate(-18deg); }
+  30% { opacity: 1; transform: scale(1.18) rotate(8deg); }
+  100% { opacity: 0; transform: scale(1.45) rotate(22deg); }
+}
+
+.sway-trunk {
+  animation: swayTrunk 4.8s ease-in-out infinite;
+}
+
+.sway-branch-a {
+  animation: swayBranchA 3.6s ease-in-out infinite;
+}
+
+.sway-branch-b {
+  animation: swayBranchB 4.1s ease-in-out infinite;
+}
+
+.sway-bloom {
+  animation: swayBranchA 3.2s ease-in-out infinite;
+}
+
+.parallax-l1 {
+  animation: parallaxDriftSlow 24s linear infinite alternate;
+}
+
+.parallax-l2 {
   animation: parallaxDriftSlow 18s linear infinite alternate;
 }
 
-.is-animating .parallax-mid {
-  animation: parallaxDriftMid 11s linear infinite alternate;
+.parallax-l3 {
+  animation: parallaxDriftMid 12s linear infinite alternate;
+}
+
+.hiker-bob {
+  animation: hikerBob 0.9s ease-in-out infinite;
+}
+
+.hiker-leg-a {
+  transform-origin: -1.5px 1px;
+  animation: hikerStrideA 0.9s ease-in-out infinite;
+}
+
+.hiker-leg-b {
+  transform-origin: 2.5px 1px;
+  animation: hikerStrideB 0.9s ease-in-out infinite;
+}
+
+.companion-breathe {
+  animation: companionBreathe 3.8s ease-in-out infinite;
+}
+
+.eye-blink {
+  animation: eyeBlink 5.2s ease-in-out infinite;
+}
+
+.ear-twitch {
+  animation: earTwitch 6.4s ease-in-out infinite;
+}
+
+.tail-sway {
+  animation: tailSway 3.4s ease-in-out infinite;
 }
 
 .steam-wisp {
@@ -345,15 +668,47 @@
 }
 
 .boss-hover-group {
-  animation: bossHover 2.6s ease-in-out infinite;
+  animation: bossHover 2.8s ease-in-out infinite;
+}
+
+.wing-flap {
+  animation: wingFlap 2.2s ease-in-out infinite;
+}
+
+.cape-wave {
+  animation: capeWave 2.6s ease-in-out infinite;
+}
+
+.rpg-strike-fx {
+  opacity: 0;
+  transform-origin: 292px 118px;
+  pointer-events: none;
+}
+
+.gamified-scene-card.is-strike-flash .rpg-strike-fx {
+  animation: strikeBurst 720ms var(--ease-out-expo) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-animating .plant-sway-group,
-  .is-animating .parallax-far,
-  .is-animating .parallax-mid,
+  .sway-trunk,
+  .sway-branch-a,
+  .sway-branch-b,
+  .sway-bloom,
+  .parallax-l1,
+  .parallax-l2,
+  .parallax-l3,
+  .hiker-bob,
+  .hiker-leg-a,
+  .hiker-leg-b,
+  .companion-breathe,
+  .eye-blink,
+  .ear-twitch,
+  .tail-sway,
   .steam-wisp,
-  .boss-hover-group {
+  .boss-hover-group,
+  .wing-flap,
+  .cape-wave,
+  .gamified-scene-card.is-strike-flash .rpg-strike-fx {
     animation: none;
   }
 }

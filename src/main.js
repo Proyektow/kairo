@@ -97,6 +97,7 @@ async function bootstrap() {
   const wakeLockBtn = document.getElementById('btn-wake-lock');
   const installBtn = document.getElementById('btn-install-pwa');
   const fullscreenBtn = document.getElementById('btn-fullscreen');
+  const sceneToggleBtn = document.getElementById('btn-scene-toggle');
   const iconFsEnter = document.getElementById('icon-fs-enter');
   const iconFsExit = document.getElementById('icon-fs-exit');
   const dailyGoalStripEl = document.getElementById('daily-goal-strip');
@@ -323,6 +324,12 @@ async function bootstrap() {
     rootEl.setAttribute('data-theme', prefs.theme);
     rootEl.setAttribute('data-clock-style', prefs.clockStyle);
     rootEl.setAttribute('data-hide-seconds', String(Boolean(prefs.hideSeconds)));
+    rootEl.setAttribute('data-scene-enabled', String(Boolean(prefs.gamifiedSceneEnabled)));
+    rootEl.setAttribute('data-scene-size', prefs.gamifiedSceneSize === 'compact' ? 'compact' : 'wide');
+    if (sceneToggleBtn) {
+      sceneToggleBtn.classList.toggle('is-active', Boolean(prefs.gamifiedSceneEnabled));
+      sceneToggleBtn.setAttribute('aria-pressed', String(Boolean(prefs.gamifiedSceneEnabled)));
+    }
     rootEl.style.setProperty('--bg-blur', `${prefs.bgBlur}px`);
     rootEl.style.setProperty('--bg-dim', (prefs.bgDim / 100).toFixed(2));
     oledShift.setEnabled(prefs.oledShiftEnabled);
@@ -532,6 +539,14 @@ async function bootstrap() {
         const nextAct = COMPANION_ACTIVITIES[(actIdx + 1) % COMPANION_ACTIVITIES.length];
         persistGamification({ ...g, companionActivity: nextAct });
       }
+    },
+    onToggleSize: () => {
+      const nextSize = prefs.gamifiedSceneSize === 'compact' ? 'wide' : 'compact';
+      prefs = { ...prefs, gamifiedSceneSize: nextSize };
+      persistPrefs();
+      applyVisualPrefs();
+      themeStudio.refreshIfOpen();
+      renderFrame({ animateFlip: false });
     },
   });
 
@@ -1145,6 +1160,16 @@ async function bootstrap() {
     updateLangUI();
     toast.show(t('toast.langSwitched'));
   });
+
+  if (sceneToggleBtn) {
+    sceneToggleBtn.addEventListener('click', () => {
+      prefs = { ...prefs, gamifiedSceneEnabled: !prefs.gamifiedSceneEnabled };
+      persistPrefs();
+      applyVisualPrefs();
+      themeStudio.refreshIfOpen();
+      renderFrame({ animateFlip: false });
+    });
+  }
 
   // Top-bar Wake Lock button
   wakeLockBtn.addEventListener('click', async () => {

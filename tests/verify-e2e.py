@@ -106,11 +106,33 @@ def main():
             assert page.locator("#btn-start-session").is_visible(), "Offline reload failed to render app"
             context.set_offline(False)
 
-            # Desktop initial screenshot (Bento Flip Clock)
-            assert not page.locator("#gamified-scene-card").is_visible(), "Gamified scene should start disabled"
+            # Desktop initial checks: Gamified Scene starts active in Wide mode; RPG tabs stay hidden
+            assert page.locator("#gamified-scene-card").is_visible(), "Gamified scene should start enabled by default"
+            assert page.get_attribute("html", "data-scene-enabled") == "true"
+            assert page.get_attribute("html", "data-scene-size") == "wide"
+            assert page.get_attribute("#btn-scene-toggle", "aria-pressed") == "true"
             assert not page.locator("#side-panel-tabs").is_visible(), "RPG panel tabs should start disabled"
             assert not page.locator("#select-task-difficulty").is_visible(), "Task difficulty should start disabled"
             assert page.locator("#daily-goal-strip").is_visible(), "Daily goal strip should be visible by default"
+            assert page.locator("#scene-particles-canvas").bounding_box()["height"] > 150
+            page.screenshot(path=str(SCRATCH_DIR / "desktop_botany_wide.png"))
+
+            # Test quick top-bar Scene toggle & Wide/Compact size toggle
+            wide_h = page.locator(".scene-canvas-box").bounding_box()["height"]
+            page.click("#btn-scene-size")
+            time.sleep(0.32)
+            assert page.get_attribute("html", "data-scene-size") == "compact"
+            compact_h = page.locator(".scene-canvas-box").bounding_box()["height"]
+            assert wide_h > compact_h + 50, f"Expected wide ({wide_h}) > compact ({compact_h}) + 50"
+            page.click("#btn-scene-size")
+            time.sleep(0.32)
+            assert page.get_attribute("html", "data-scene-size") == "wide"
+
+            page.click("#btn-scene-toggle")
+            assert not page.locator("#gamified-scene-card").is_visible(), "Top-bar toggle did not hide scene"
+            assert page.get_attribute("#btn-scene-toggle", "aria-pressed") == "false"
+            page.click("#btn-scene-toggle")
+            assert page.locator("#gamified-scene-card").is_visible(), "Top-bar toggle did not re-show scene"
             page.screenshot(path=str(SCRATCH_DIR / "desktop_bento_flip.png"))
 
             # 2. Language toggle ES <-> EN
@@ -357,11 +379,14 @@ def main():
             page.click("#btn-standby-oled")
             page.click("#tab-mode-pomodoro")
 
-            # 12. Enable Gamified Scene, RPG System & Daily Goal
+            # 12. Verify Gamified Scene presets/size in Studio, Enable RPG System & Daily Goal, and check all 4 illustrated SVGs
             page.click("#btn-theme-studio")
-            page.click("#switch-gamified-scene")
-            page.click("#switch-rpg-system")
             assert page.get_attribute("#switch-gamified-scene", "aria-checked") == "true"
+            page.click("#btn-scene-size-compact")
+            assert page.get_attribute("html", "data-scene-size") == "compact"
+            page.click("#btn-scene-size-wide")
+            assert page.get_attribute("html", "data-scene-size") == "wide"
+            page.click("#switch-rpg-system")
             assert page.get_attribute("#switch-rpg-system", "aria-checked") == "true"
             assert page.get_attribute("#switch-daily-goal", "aria-checked") == "true"
             page.click('[data-goal-min="60"]')
@@ -371,7 +396,14 @@ def main():
             page.wait_for_selector("#gamified-scene-card:not([hidden])")
             for scene_id in ["botany", "expedition", "companion", "rpg"]:
                 page.click(f'[data-scene="{scene_id}"]')
-                assert page.locator("#scene-svg *").count() >= 2, f"Missing SVG elements in {scene_id}"
+                time.sleep(0.25)
+                assert page.locator("#scene-svg defs").count() >= 1, f"Missing <defs> in {scene_id}"
+                assert page.locator("#scene-svg linearGradient, #scene-svg radialGradient").count() >= 3, f"Expected rich gradients in {scene_id}"
+                assert page.locator("#scene-svg filter").count() >= 1, f"Missing SVG <filter> in {scene_id}"
+                assert page.locator("#scene-svg *").count() >= 12, f"Expected detailed SVG art in {scene_id}"
+                if scene_id in ("expedition", "companion", "rpg"):
+                    page.screenshot(path=str(SCRATCH_DIR / f"desktop_{scene_id}_wide.png"))
+
             page.click('[data-scene="botany"]')
             opt_before = page.locator("#btn-scene-option").inner_text()
             page.click("#btn-scene-option")
@@ -426,7 +458,7 @@ def main():
             page.click("#btn-create-reward")
             page.click('[data-buy-key="accessory:glasses"]')
             page.click('[data-scene="companion"]')
-            assert page.locator('#scene-svg circle[cx="142"][r="5.5"]').count() == 1, "Glasses not rendered on Companion SVG"
+            assert page.locator('#scene-svg [data-accessory="glasses"]').count() == 1, "Glasses not rendered on Companion SVG"
 
             page.locator("[data-redeem-reward]").first.click()
             assert "1×" in page.locator("#panel-view-rpg").inner_text()
@@ -438,7 +470,7 @@ def main():
             page.screenshot(path=str(SCRATCH_DIR / "desktop_botany_rpg.png"))
             page.click("#btn-panel-close")
 
-            # 14. Favorite Presets 1-Click Save & Apply + RPG Boss + Daily Goal
+            # 14. Favorite Presets 1-Click Save & Apply + RPG Boss + Daily Goal + Light Matcha Check
             page.click("#tab-mode-countdown")
             page.click("#btn-timer-config")
             page.fill("#cfg-cd-minutes", "15")
@@ -466,6 +498,17 @@ def main():
             assert page.locator("#daily-goal-strip").is_visible()
             assert page.evaluate("window.scrollY === 0"), "Desktop RPG boss presets view scrolled vertically"
             page.screenshot(path=str(SCRATCH_DIR / "desktop_rpg_boss_presets.png"))
+
+            # Verify Matcha light theme legibility with Wide Terrarium
+            page.click("#btn-theme-studio")
+            page.click("#btn-theme-matcha")
+            page.click("#btn-close-studio")
+            page.click('[data-scene="companion"]')
+            time.sleep(0.25)
+            page.screenshot(path=str(SCRATCH_DIR / "desktop_matcha_wide.png"))
+            page.click("#btn-theme-studio")
+            page.click("#btn-theme-bento")
+            page.click("#btn-close-studio")
 
             # 15. Stats My Garden tab, Retroactive Tag Edit & JSON Backup v2 round-trip
             page.click("#btn-stats-modal")
@@ -510,13 +553,17 @@ def main():
             page.reload(wait_until="networkidle")
             assert "Math 15m" in page.locator("#presets-bar").inner_text(), "Backup v2 presets did not persist across reload"
 
-            # 16. Mobile Portrait (390x844): Main view + Expedition + Side Panel drawer
+            # 16. Mobile Portrait (390x844): Wide protagonist terrarium (32%-38% height) without vertical scroll + Side Panel drawer
             page.click("#tab-mode-pomodoro")
             page.set_viewport_size({"width": 390, "height": 844})
             page.click('[data-scene="expedition"]')
-            time.sleep(0.25)
+            time.sleep(0.28)
             assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth"), "Overflow on mobile portrait Expedition"
-            page.screenshot(path=str(SCRATCH_DIR / "mobile_portrait_expedition.png"))
+            assert page.evaluate("window.scrollY === 0"), "Mobile portrait Wide mode should not require vertical scroll"
+            assert page.evaluate("document.documentElement.scrollHeight <= 846"), "Mobile portrait page taller than viewport"
+            scene_box = page.locator("#gamified-scene-card").bounding_box()
+            assert 250 <= scene_box["height"] <= 350, f"Mobile portrait scene card height {scene_box['height']} outside ~30-41% protagonist range"
+            page.screenshot(path=str(SCRATCH_DIR / "mobile_portrait_wide.png"))
 
             page.click("#btn-theme-studio")
             page.click("#btn-clock-style-minimal")
@@ -541,7 +588,7 @@ def main():
             page.click("#btn-close-studio")
             page.click("#tab-mode-clock")
             page.click('[data-scene="companion"]')
-            time.sleep(0.25)
+            time.sleep(0.28)
             assert not page.locator("#btn-tag-selector").is_visible(), "Tag selector should stay hidden in Clock mode"
             assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth"), "Overflow on mobile landscape"
             assert page.evaluate("window.scrollY === 0"), "Mobile landscape view scrolled vertically"
