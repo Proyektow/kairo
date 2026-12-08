@@ -54,6 +54,7 @@ export const THEME_META = {
 export function createThemeStudio({
   t,
   getPrefs,
+  getGamification,
   getBackgrounds,
   onSelectTheme,
   onSelectClockStyle,
@@ -63,6 +64,7 @@ export function createThemeStudio({
   onDeleteCustomBg,
   onUpdateBlurDim,
   onUpdateBehavior,
+  onUpdateGamification,
   onModalToggle,
 }) {
   const openBtn = document.getElementById('btn-theme-studio');
@@ -226,6 +228,46 @@ export function createThemeStudio({
       </section>
 
       <section>
+        <h3 class="section-label">${t('studio.gamificationTitle')}</h3>
+        <div class="toggle-line">
+          <div>
+            <div>${t('studio.gamifiedSceneLabel')}</div>
+            <div class="popover-sub">${t('studio.gamifiedSceneHint')}</div>
+          </div>
+          <button type="button" role="switch" class="switch-btn" id="switch-gamified-scene" aria-checked="${String(prefs.gamifiedSceneEnabled)}"></button>
+        </div>
+        <div class="toggle-line">
+          <div>
+            <div>${t('studio.rpgSystemLabel')}</div>
+            <div class="popover-sub">${t('studio.rpgSystemHint')}</div>
+          </div>
+          <button type="button" role="switch" class="switch-btn" id="switch-rpg-system" aria-checked="${String(prefs.rpgSystemEnabled)}"></button>
+        </div>
+        <div class="toggle-line" id="row-rpg-philosophy" ${prefs.rpgSystemEnabled ? '' : 'hidden'}>
+          <span>${t('studio.philosophyLabel')}</span>
+          <div class="mode-tabs" style="padding:3px;">
+            <button type="button" class="mode-tab ${(getGamification?.()?.philosophy || 'compassionate') === 'compassionate' ? 'is-active' : ''}" id="btn-philosophy-compassionate" style="height:28px;padding:0 10px;font-size:0.74rem;">${t('studio.philosophyCompassionate')}</button>
+            <button type="button" class="mode-tab ${(getGamification?.()?.philosophy || 'compassionate') === 'challenge' ? 'is-active' : ''}" id="btn-philosophy-challenge" style="height:28px;padding:0 10px;font-size:0.74rem;">${t('studio.philosophyChallenge')}</button>
+          </div>
+        </div>
+        <div class="toggle-line">
+          <span>${t('studio.dailyGoalLabel')}</span>
+          <button type="button" role="switch" class="switch-btn" id="switch-daily-goal" aria-checked="${String(prefs.dailyGoalEnabled)}"></button>
+        </div>
+        <div class="field-grid" style="margin-top:4px;align-items:end;" ${prefs.dailyGoalEnabled ? '' : 'hidden'}>
+          <div class="field">
+            <label for="input-daily-goal-min">${t('studio.dailyGoalMinLabel')}</label>
+            <input type="number" class="input-box" id="input-daily-goal-min" min="15" max="720" value="${prefs.dailyGoalMin}">
+          </div>
+          <div class="preset-row" style="margin:0;">
+            <button type="button" class="preset-chip" data-goal-min="60">1h</button>
+            <button type="button" class="preset-chip" data-goal-min="120">2h</button>
+            <button type="button" class="preset-chip" data-goal-min="240">4h</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
         <h3 class="section-label">${t('studio.shortcutsTitle')}</h3>
         <div class="shortcuts-strip">
           <span class="shortcut-chip"><kbd class="shortcut-kbd">Space</kbd><span>${t('shortcut.space')}</span></span>
@@ -340,6 +382,56 @@ export function createThemeStudio({
 
     phraseInput.addEventListener('input', () => {
       onUpdateBehavior({ ritualPhrase: phraseInput.value });
+    });
+
+    const sceneSwitch = document.getElementById('switch-gamified-scene');
+    sceneSwitch.addEventListener('click', () => {
+      const next = sceneSwitch.getAttribute('aria-checked') !== 'true';
+      onUpdateBehavior({ gamifiedSceneEnabled: next });
+      render();
+    });
+
+    const rpgSwitch = document.getElementById('switch-rpg-system');
+    rpgSwitch.addEventListener('click', () => {
+      const next = rpgSwitch.getAttribute('aria-checked') !== 'true';
+      onUpdateBehavior({ rpgSystemEnabled: next });
+      render();
+    });
+
+    const compBtn = document.getElementById('btn-philosophy-compassionate');
+    const chalBtn = document.getElementById('btn-philosophy-challenge');
+    if (compBtn && chalBtn) {
+      compBtn.addEventListener('click', () => {
+        if (onUpdateGamification) onUpdateGamification({ philosophy: 'compassionate', hp: 100 });
+        render();
+      });
+      chalBtn.addEventListener('click', () => {
+        if (onUpdateGamification) onUpdateGamification({ philosophy: 'challenge' });
+        render();
+      });
+    }
+
+    const dailySwitch = document.getElementById('switch-daily-goal');
+    dailySwitch.addEventListener('click', () => {
+      const next = dailySwitch.getAttribute('aria-checked') !== 'true';
+      onUpdateBehavior({ dailyGoalEnabled: next });
+      render();
+    });
+
+    const dailyGoalInput = document.getElementById('input-daily-goal-min');
+    if (dailyGoalInput) {
+      dailyGoalInput.addEventListener('change', () => {
+        const clamped = Math.max(15, Math.min(720, Math.round(Number(dailyGoalInput.value) || 120)));
+        onUpdateBehavior({ dailyGoalMin: clamped });
+        dailyGoalInput.value = String(clamped);
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-goal-min]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onUpdateBehavior({ dailyGoalMin: Number(btn.getAttribute('data-goal-min')) });
+        render();
+      });
     });
   }
 

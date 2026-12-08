@@ -1,0 +1,598 @@
+/* ==========================================================================
+   KAIRO MODULAR GAMIFICATION, SVG SCENES, DAILY GOAL, PRESETS & RPG PANEL
+   ========================================================================== */
+
+/* Daily Goal Progress Strip */
+.daily-goal-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(12px);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.daily-goal-strip[hidden] {
+  display: none !important;
+}
+
+.daily-goal-track {
+  width: 78px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-border);
+  overflow: hidden;
+}
+
+.daily-goal-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width 0.35s var(--ease-out-expo);
+}
+
+.daily-goal-strip.is-complete {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+/* Favorite Presets Bar */
+.presets-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 760px;
+}
+
+.presets-bar[hidden] {
+  display: none !important;
+}
+
+.preset-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  overflow: hidden;
+}
+
+.preset-apply-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preset-apply-btn:hover {
+  background: var(--surface-hover);
+}
+
+.preset-del-btn {
+  height: 28px;
+  padding: 0 7px 0 3px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.preset-del-btn:hover {
+  color: #f87171;
+}
+
+.preset-save-chip {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px dashed var(--surface-border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.preset-save-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+/* ==========================================================================
+   GAMIFIED SCENE MODULE (COMPACT BENTO CARD + SIDE-BY-SIDE ON DESKTOP/LANDSCAPE)
+   ========================================================================== */
+.stage-center {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vh, 18px);
+}
+
+.gamified-scene-card {
+  width: min(400px, 94vw);
+  padding: 9px 11px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.gamified-scene-card[hidden] {
+  display: none !important;
+}
+
+.scene-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.scene-theme-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-elevated);
+  border: 1px solid var(--surface-border);
+}
+
+.scene-tab-btn {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.scene-tab-btn.is-active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.scene-option-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-elevated);
+  border: 1px solid var(--surface-border);
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.scene-option-btn:hover {
+  background: var(--surface-hover);
+}
+
+.scene-canvas-box {
+  position: relative;
+  width: 100%;
+  height: 96px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-elevated);
+  border: 1px solid var(--surface-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.scene-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.scene-caption-row > span {
+  white-space: nowrap;
+}
+
+.scene-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.boss-hp-track {
+  width: 76px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.boss-hp-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: #ef4444;
+  transition: width 0.35s linear;
+}
+
+@media (min-width: 900px), (orientation: landscape) and (max-height: 580px) {
+  .stage-center:has(#gamified-scene-card:not([hidden])) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px 24px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-viewport {
+    width: auto;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
+    width: min(350px, 92vw);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 580px) {
+  .stage-center:has(#gamified-scene-card:not([hidden])) {
+    gap: 8px 14px;
+    flex-wrap: nowrap;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-container {
+    gap: 5px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-flip {
+    --flip-w: clamp(90px, 16vw, 136px);
+    --flip-h: clamp(104px, 28vh, 146px);
+    --flip-font: clamp(2.8rem, 13vh, 4.8rem);
+    gap: 6px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .clock-flip.has-hours {
+    --flip-w: clamp(74px, 12.5vw, 114px);
+    --flip-h: clamp(92px, 26vh, 132px);
+    --flip-font: clamp(2.3rem, 11vh, 4.1rem);
+    gap: 5px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .gamified-scene-card {
+    width: min(296px, 40vw);
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .stage-center:has(#gamified-scene-card:not([hidden])) .scene-tab-btn {
+    padding: 0 5px;
+    font-size: 0.66rem;
+    height: 22px;
+  }
+  .scene-canvas-box {
+    height: 68px;
+  }
+}
+
+/* Lightweight 60fps CSS scene animations */
+@keyframes plantSway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
+}
+
+@keyframes parallaxDriftSlow {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-40px); }
+}
+
+@keyframes parallaxDriftMid {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-70px); }
+}
+
+@keyframes steamFloat {
+  0% { transform: translateY(2px); opacity: 0.25; }
+  50% { transform: translateY(-4px); opacity: 0.7; }
+  100% { transform: translateY(-9px); opacity: 0.1; }
+}
+
+@keyframes bossHover {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.plant-sway-group {
+  transform-origin: 150px 92px;
+}
+
+.is-animating .plant-sway-group {
+  animation: plantSway 4.2s ease-in-out infinite;
+}
+
+.is-animating .parallax-far {
+  animation: parallaxDriftSlow 18s linear infinite alternate;
+}
+
+.is-animating .parallax-mid {
+  animation: parallaxDriftMid 11s linear infinite alternate;
+}
+
+.steam-wisp {
+  animation: steamFloat 2.8s ease-in-out infinite;
+}
+
+.boss-hover-group {
+  animation: bossHover 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-animating .plant-sway-group,
+  .is-animating .parallax-far,
+  .is-animating .parallax-mid,
+  .steam-wisp,
+  .boss-hover-group {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   SIDE PANEL TABS & RPG HUB
+   ========================================================================== */
+.side-panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 14px 0;
+}
+
+.side-panel-tabs[hidden] {
+  display: none !important;
+}
+
+.side-panel-tab-btn {
+  height: 32px;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+}
+
+.side-panel-tab-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.panel-view[hidden] {
+  display: none !important;
+}
+
+.rpg-profile-card {
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.rpg-profile-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rpg-avatar-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-elevated);
+  border: 2.5px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.rpg-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rpg-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.rpg-bar-track {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-border);
+  overflow: hidden;
+}
+
+.rpg-bar-fill--xp {
+  height: 100%;
+  background: var(--accent);
+}
+
+.rpg-bar-fill--hp {
+  height: 100%;
+  background: #22c55e;
+}
+
+.rpg-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rpg-subtab-btn {
+  height: 30px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+}
+
+.rpg-subtab-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.habit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  border: 1px solid var(--surface-border);
+  font-size: 0.83rem;
+}
+
+.habit-row.is-done {
+  opacity: 0.7;
+}
+
+.habit-streak-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.difficulty-select {
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  font-size: 0.74rem;
+  color: var(--text-primary);
+}
+
+.diff-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
+.shop-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  border: 1px solid var(--surface-border);
+  font-size: 0.8rem;
+}
+
+/* ==========================================================================
+   STATS MODAL TABS, MY GARDEN GALLERY & RETROACTIVE TAG SELECT
+   ========================================================================== */
+.modal-tabs-bar {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  width: max-content;
+}
+
+.garden-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.garden-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  text-align: center;
+}
+
+.garden-card-svg {
+  width: 82px;
+  height: 68px;
+}
+
+.garden-card-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.garden-card-meta {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.session-tag-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--surface-border);
+  font-size: 0.76rem;
+  color: var(--text-primary);
+  max-width: 130px;
+}

@@ -1,5 +1,7 @@
 import { computeStats, formatDurationCompact } from '../core/stats.js';
 import { resolveTagDisplayName } from '../core/storage.js';
+import { localDateKey } from '../core/timer-engine.js';
+import { renderPlantMiniSvg } from './scene-renderer.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -14,7 +16,9 @@ export function createStatsModal({
   t,
   getPrefs,
   getSessions,
+  getGamification,
   onDeleteSession,
+  onUpdateSessionTag,
   onExportBackup,
   onImportBackupFile,
   onClearHistory,
@@ -27,6 +31,8 @@ export function createStatsModal({
   const importInput = document.getElementById('input-import-json');
 
   let confirmClearArmed = false;
+  let activeTab = 'dashboard'; // 'dashboard' | 'garden'
+  let gardenFilter = 'all'; // 'all' | 'week' | 'month'
 
   function buildDonutSvg(tagBreakdown) {
     const r = 52;
@@ -60,6 +66,52 @@ export function createStatsModal({
     `;
   }
 
+  function filterGardenEntries(garden = []) {
+    if (gardenFilter === 'all') return garden;
+    const now = new Date();
+    if (gardenFilter === 'week') {
+      const day = now.getDay();
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+      const monKey = localDateKey(mon.getTime());
+      return garden.filter((g) => g.dateKey >= monKey);
+    }
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthKey = localDateKey(monthStart.getTime());
+    return garden.filter((g) => g.dateKey >= monthKey);
+  }
+
+  function renderGardenHtml() {
+    const g = getGamification ? getGamification() : { garden: [] };
+    const filtered = filterGardenEntries(g.garden || []);
+
+    const cardsHtml = filtered.length === 0
+      ? `<p class="modal-subtitle" style="margin:6px 0 0;">${t('garden.empty')}</p>`
+      : `<div class="garden-grid">${filtered
+          .map(
+            (entry) => `
+          <div class="garden-card">
+            ${renderPlantMiniSvg(entry.speciesId, entry.stage)}
+            <div class="garden-card-name">${escapeHtml(t(`species.${entry.speciesId}`))}</div>
+            <div class="garden-card-meta">${escapeHtml(entry.dateKey)} · ${formatDurationCompact(entry.focusMs)}</div>
+          </div>
+        `
+          )
+          .join('')}</div>`;
+
+    return `
+      <section style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div class="modal-tabs-bar">
+          <button type="button" class="mode-tab ${gardenFilter === 'all' ? 'is-active' : ''}" data-garden-filter="all" style="height:28px;padding:0 12px;font-size:0.78rem;">${t('garden.filterAll')}</button>
+          <button type="button" class="mode-tab ${gardenFilter === 'week' ? 'is-active' : ''}" data-garden-filter="week" style="height:28px;padding:0 12px;font-size:0.78rem;">${t('garden.filterWeek')}</button>
+          <button type="button" class="mode-tab ${gardenFilter === 'month' ? 'is-active' : ''}" data-garden-filter="month" style="height:28px;padding:0 12px;font-size:0.78rem;">${t('garden.filterMonth')}</button>
+        </div>
+        <span style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);">${t('garden.count', { count: filtered.length })}</span>
+      </section>
+      <section>${cardsHtml}</section>
+    `;
+  }
+
   function render() {
     const prefs = getPrefs();
     const sessions = getSessions();
@@ -69,6 +121,30 @@ export function createStatsModal({
       Date.now(),
       (tag) => resolveTagDisplayName(tag, t)
     );
+
+    const modalTabsHtml = `
+      <div class="modal-tabs-bar">
+        <button type="button" class="mode-tab ${activeTab === 'dashboard' ? 'is-active' : ''}" id="btn-stats-tab-dashboard" data-stats-tab="dashboard" style="height:30px;padding:0 14px;font-size:0.8rem;">${t('stats.tabDashboard')}</button>
+        <button type="button" class="mode-tab ${activeTab === 'garden' ? 'is-active' : ''}" id="btn-stats-tab-garden" data-stats-tab="garden" style="height:30px;padding:0 14px;font-size:0.8rem;">${t('stats.tabGarden')}</button>
+      </div>
+    `;
+
+    if (activeTab === 'garden') {
+      bodyEl.innerHTML = `${modalTabsHtml}${renderGardenHtml()}`;
+      bodyEl.querySelectorAll('[data-stats-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.getAttribute('data-stats-tab');
+          render();
+        });
+      });
+      bodyEl.querySelectorAll('[data-garden-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          gardenFilter = btn.getAttribute('data-garden-filter');
+          render();
+        });
+      });
+      return;
+    }
 
     const ratioHtml = stats.focusRatio === null
       ? `<p class="modal-subtitle" style="margin:0;">${t('stats.ratioEmpty')}</p>`
@@ -124,7 +200,7 @@ export function createStatsModal({
         </div>
       `;
 
-    const recentSlice = sessions.slice(0, 8);
+    const recentSlice = sessions.slice(0, 10);
     const tagMap = new Map(prefs.tags.map((tg) => [tg.id, tg]));
     const recentHtml = recentSlice.length === 0
       ? `<p class="modal-subtitle" style="margin:0;">${t('stats.tagsEmpty')}</p>`
@@ -133,6 +209,13 @@ export function createStatsModal({
             const activeTag = tagMap.get(s.tagId);
             const tagLabel = activeTag ? resolveTagDisplayName(activeTag, t) : (s.tagName || s.tagId);
             const tagColor = activeTag ? activeTag.color : (s.tagColor || '#e86f3a');
+
+            const optionsHtml = prefs.tags
+              .map(
+                (tg) => `<option value="${escapeHtml(tg.id)}" ${tg.id === s.tagId ? 'selected' : ''}>${escapeHtml(resolveTagDisplayName(tg, t))}</option>`
+              )
+              .join('');
+
             return `
               <div class="session-item">
                 <div class="session-item-meta">
@@ -142,13 +225,20 @@ export function createStatsModal({
                     <div style="font-size:0.74rem;color:var(--text-secondary);">${escapeHtml(s.dateKey)} · ${formatDurationCompact(s.focusMs)}${s.breakMs > 0 ? ` (+${formatDurationCompact(s.breakMs)} ${t('stats.breakLabel').toLowerCase()})` : ''}</div>
                   </div>
                 </div>
-                <button type="button" class="pill-btn btn-danger-soft" style="height:28px;padding:0 9px;font-size:0.75rem;" data-del-session="${escapeHtml(s.id)}" aria-label="${t('stats.deleteSession')}">✕</button>
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                  <select class="session-tag-select" data-edit-session-tag="${escapeHtml(s.id)}" aria-label="${escapeHtml(t('stats.changeTagAria'))}">
+                    ${!activeTag ? `<option value="${escapeHtml(s.tagId)}" selected>${escapeHtml(tagLabel)}</option>` : ''}
+                    ${optionsHtml}
+                  </select>
+                  <button type="button" class="pill-btn btn-danger-soft" style="height:28px;padding:0 9px;font-size:0.75rem;" data-del-session="${escapeHtml(s.id)}" aria-label="${t('stats.deleteSession')}">✕</button>
+                </div>
               </div>
             `;
           })
           .join('')}</div>`;
 
     bodyEl.innerHTML = `
+      ${modalTabsHtml}
       <section class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">${t('stats.today')}</div>
@@ -214,6 +304,13 @@ export function createStatsModal({
       </section>
     `;
 
+    bodyEl.querySelectorAll('[data-stats-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.getAttribute('data-stats-tab');
+        render();
+      });
+    });
+
     const hoverReadout = document.getElementById('heatmap-hover-readout');
     bodyEl.querySelectorAll('#stats-heatmap-grid .heat-cell').forEach((cell) => {
       const showDetail = () => {
@@ -222,6 +319,13 @@ export function createStatsModal({
       cell.addEventListener('mouseenter', showDetail);
       cell.addEventListener('focus', showDetail);
       cell.addEventListener('click', showDetail);
+    });
+
+    bodyEl.querySelectorAll('[data-edit-session-tag]').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        await onUpdateSessionTag(sel.getAttribute('data-edit-session-tag'), sel.value);
+        render();
+      });
     });
 
     bodyEl.querySelectorAll('[data-del-session]').forEach((btn) => {

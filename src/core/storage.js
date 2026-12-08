@@ -51,6 +51,10 @@ export function createDefaultPrefs() {
     oledShiftEnabled: false,
     sidePanelPinned: true,
     zenModeEnabled: true,
+    gamifiedSceneEnabled: false,
+    rpgSystemEnabled: false,
+    dailyGoalEnabled: true,
+    dailyGoalMin: 120,
     mode: 'pomodoro',
     activeTagId: 'study',
     timerConfig: { ...DEFAULT_TIMER_CONFIG },
@@ -113,6 +117,10 @@ export function normalizePrefs(raw) {
     oledShiftEnabled: Boolean(raw.oledShiftEnabled),
     sidePanelPinned: raw.sidePanelPinned === undefined ? defaults.sidePanelPinned : Boolean(raw.sidePanelPinned),
     zenModeEnabled: raw.zenModeEnabled === undefined ? defaults.zenModeEnabled : Boolean(raw.zenModeEnabled),
+    gamifiedSceneEnabled: Boolean(raw.gamifiedSceneEnabled),
+    rpgSystemEnabled: Boolean(raw.rpgSystemEnabled),
+    dailyGoalEnabled: raw.dailyGoalEnabled === undefined ? defaults.dailyGoalEnabled : Boolean(raw.dailyGoalEnabled),
+    dailyGoalMin: Math.round(numClamp(raw.dailyGoalMin, 15, 720, defaults.dailyGoalMin)),
     mode: normalizeMode(raw.mode),
     activeTagId,
     timerConfig: normalizeTimerConfig(raw.timerConfig || defaults.timerConfig),
@@ -189,7 +197,9 @@ export function normalizeTasks(rawList) {
     const done = Boolean(item.done);
     const isFocused = Boolean(item.isFocused) && !hasFocus;
     if (isFocused) hasFocus = true;
-    out.push({ id, text, done, isFocused });
+    const difficulty = item.difficulty === 'easy' || item.difficulty === 'hard' ? item.difficulty : 'medium';
+    const xpClaimed = Boolean(item.xpClaimed);
+    out.push({ id, text, done, isFocused, difficulty, xpClaimed });
   }
   return out;
 }

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="./styles/base.css">
   <link rel="stylesheet" href="./styles/clocks.css">
   <link rel="stylesheet" href="./styles/components.css">
+  <link rel="stylesheet" href="./styles/gamification.css">
 </head>
 <body>
   <!-- Background Stack -->
@@ -119,78 +120,107 @@
                 <path d="m6 9 6 6 6-6"/>
               </svg>
             </button>
-          </div>
 
-          <!-- Clock Face Viewport -->
-          <div class="clock-viewport" id="clock-viewport" aria-live="off">
-            <div class="clock-container" id="clock-oled-wrapper">
-              <!-- Clock Standby Date & AM/PM Header -->
-              <div class="clock-date-banner" id="clock-date-banner" hidden></div>
-
-              <!-- 1. Flip Clock (4-layer Split-Flap per card) -->
-              <div class="clock-face clock-face--flip clock-flip" id="clock-flip" aria-label="Flip clock">
-                <div class="flip-unit" data-unit="hours" id="flip-unit-hours">
-                  <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">00</div></div>
-                  <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
-                  <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
-                  <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
-                  <div class="flip-hinge"></div>
-                </div>
-                <div class="flip-colon flip-colon--hours" aria-hidden="true"><span></span><span></span></div>
-
-                <div class="flip-unit" data-unit="minutes" id="flip-unit-minutes">
-                  <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">25</div></div>
-                  <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">25</div></div>
-                  <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">25</div></div>
-                  <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">25</div></div>
-                  <div class="flip-hinge"></div>
-                </div>
-                <div class="flip-colon flip-colon--seconds" aria-hidden="true"><span></span><span></span></div>
-
-                <div class="flip-unit" data-unit="seconds" id="flip-unit-seconds">
-                  <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">00</div></div>
-                  <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
-                  <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
-                  <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
-                  <div class="flip-hinge"></div>
-                </div>
-
-                <span class="clock-side-badge" id="flip-side-badge" hidden></span>
-              </div>
-
-              <!-- 2. Digital Minimal -->
-              <div class="clock-face clock-face--minimal clock-minimal" id="clock-minimal">
-                <div class="minimal-readout">
-                  <span class="minimal-hours-group"><span id="minimal-hours">00</span><span class="minimal-sep">:</span></span>
-                  <span id="minimal-minutes">25</span>
-                  <span class="minimal-seconds-group"><span class="minimal-sep">:</span><span id="minimal-seconds">00</span></span>
-                  <span class="minimal-side-badge" id="minimal-side-badge" hidden></span>
-                </div>
-              </div>
-
-              <!-- 3. Progress Ring -->
-              <div class="clock-face clock-face--ring clock-ring" id="clock-ring">
-                <svg class="ring-svg" viewBox="0 0 320 320" aria-hidden="true">
-                  <g class="ring-ticks" id="ring-ticks-group"></g>
-                  <circle class="ring-track" cx="160" cy="160" r="134"></circle>
-                  <circle class="ring-progress" id="ring-progress-circle" cx="160" cy="160" r="134"></circle>
-                </svg>
-                <div class="ring-center">
-                  <div class="ring-time" id="ring-time-text">25:00</div>
-                  <div class="ring-sub" id="ring-sub-text">Deep focus</div>
-                </div>
-              </div>
-
-              <!-- Active "Current Focus" Task pinned cleanly under the clock -->
-              <div class="current-focus-banner" id="current-focus-banner" hidden>
-                <button type="button" class="current-focus-check" id="btn-complete-current-focus" aria-label="Complete focused task">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                </button>
-                <span class="current-focus-label" id="current-focus-label"></span>
+            <div class="daily-goal-strip" id="daily-goal-strip" hidden>
+              <span id="daily-goal-label">0m / 120m</span>
+              <div class="daily-goal-track">
+                <div class="daily-goal-fill" id="daily-goal-fill" style="width:0%;"></div>
               </div>
             </div>
+          </div>
+
+          <div class="stage-center" id="stage-center">
+            <!-- Clock Face Viewport -->
+            <div class="clock-viewport" id="clock-viewport" aria-live="off">
+              <div class="clock-container" id="clock-oled-wrapper">
+                <!-- Clock Standby Date & AM/PM Header -->
+                <div class="clock-date-banner" id="clock-date-banner" hidden></div>
+
+                <!-- 1. Flip Clock (4-layer Split-Flap per card) -->
+                <div class="clock-face clock-face--flip clock-flip" id="clock-flip" aria-label="Flip clock">
+                  <div class="flip-unit" data-unit="hours" id="flip-unit-hours">
+                    <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">00</div></div>
+                    <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
+                    <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
+                    <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
+                    <div class="flip-hinge"></div>
+                  </div>
+                  <div class="flip-colon flip-colon--hours" aria-hidden="true"><span></span><span></span></div>
+
+                  <div class="flip-unit" data-unit="minutes" id="flip-unit-minutes">
+                    <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">25</div></div>
+                    <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">25</div></div>
+                    <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">25</div></div>
+                    <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">25</div></div>
+                    <div class="flip-hinge"></div>
+                  </div>
+                  <div class="flip-colon flip-colon--seconds" aria-hidden="true"><span></span><span></span></div>
+
+                  <div class="flip-unit" data-unit="seconds" id="flip-unit-seconds">
+                    <div class="flip-half flip-half--top flip-static-top"><div class="flip-digit" data-role="static-top">00</div></div>
+                    <div class="flip-half flip-half--bottom flip-static-bottom"><div class="flip-digit" data-role="static-bottom">00</div></div>
+                    <div class="flip-half flip-half--top flip-flap flip-flap--top"><div class="flip-digit" data-role="flap-top">00</div></div>
+                    <div class="flip-half flip-half--bottom flip-flap flip-flap--bottom"><div class="flip-digit" data-role="flap-bottom">00</div></div>
+                    <div class="flip-hinge"></div>
+                  </div>
+
+                  <span class="clock-side-badge" id="flip-side-badge" hidden></span>
+                </div>
+
+                <!-- 2. Digital Minimal -->
+                <div class="clock-face clock-face--minimal clock-minimal" id="clock-minimal">
+                  <div class="minimal-readout">
+                    <span class="minimal-hours-group"><span id="minimal-hours">00</span><span class="minimal-sep">:</span></span>
+                    <span id="minimal-minutes">25</span>
+                    <span class="minimal-seconds-group"><span class="minimal-sep">:</span><span id="minimal-seconds">00</span></span>
+                    <span class="minimal-side-badge" id="minimal-side-badge" hidden></span>
+                  </div>
+                </div>
+
+                <!-- 3. Progress Ring -->
+                <div class="clock-face clock-face--ring clock-ring" id="clock-ring">
+                  <svg class="ring-svg" viewBox="0 0 320 320" aria-hidden="true">
+                    <g class="ring-ticks" id="ring-ticks-group"></g>
+                    <circle class="ring-track" cx="160" cy="160" r="134"></circle>
+                    <circle class="ring-progress" id="ring-progress-circle" cx="160" cy="160" r="134"></circle>
+                  </svg>
+                  <div class="ring-center">
+                    <div class="ring-time" id="ring-time-text">25:00</div>
+                    <div class="ring-sub" id="ring-sub-text">Deep focus</div>
+                  </div>
+                </div>
+
+                <!-- Active "Current Focus" Task pinned cleanly under the clock -->
+                <div class="current-focus-banner" id="current-focus-banner" hidden>
+                  <button type="button" class="current-focus-check" id="btn-complete-current-focus" aria-label="Complete focused task">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  </button>
+                  <span class="current-focus-label" id="current-focus-label"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Modular Gamified Scene Card (SVG + CSS, optional) -->
+            <section class="gamified-scene-card" id="gamified-scene-card" hidden>
+              <div class="scene-card-header">
+                <div class="scene-theme-tabs" id="scene-theme-tabs" role="tablist">
+                  <button type="button" class="scene-tab-btn is-active" data-scene="botany" data-i18n="scene.botany">Botany</button>
+                  <button type="button" class="scene-tab-btn" data-scene="expedition" data-i18n="scene.expedition">Expedition</button>
+                  <button type="button" class="scene-tab-btn" data-scene="companion" data-i18n="scene.companion">Companion</button>
+                  <button type="button" class="scene-tab-btn" data-scene="rpg" data-i18n="scene.rpg">RPG</button>
+                </div>
+                <button type="button" class="scene-option-btn" id="btn-scene-option"></button>
+              </div>
+              <div class="scene-canvas-box">
+                <svg class="scene-svg" id="scene-svg" viewBox="0 0 300 108" aria-hidden="true"></svg>
+              </div>
+              <div class="scene-caption-row">
+                <span id="scene-caption-left"></span>
+                <span id="scene-caption-right"></span>
+              </div>
+            </section>
           </div>
 
           <!-- Live Break / Session Strip -->
@@ -203,6 +233,9 @@
 
         <!-- Bottom Controls -->
         <footer class="control-dock zen-hide" id="control-dock">
+          <!-- Favorite Presets 1-Click Bar -->
+          <div class="presets-bar" id="presets-bar" hidden></div>
+
           <div class="mode-tabs" id="mode-tabs" role="tablist" aria-label="Timer modes">
             <button type="button" role="tab" class="mode-tab is-active" id="tab-mode-pomodoro" data-mode="pomodoro" aria-selected="true" data-i18n="mode.pomodoro">Pomodoro</button>
             <button type="button" role="tab" class="mode-tab" id="tab-mode-countdown" data-mode="countdown" aria-selected="false" data-i18n="mode.countdown">Countdown</button>
@@ -258,35 +291,49 @@
           </div>
         </div>
 
-        <div class="side-panel-body">
-          <!-- Brain Dump Quick Notes -->
-          <section class="panel-card">
-            <div class="panel-card-head">
-              <h3 class="section-label" style="margin:0;" data-i18n="panel.notesTitle">Quick Notes</h3>
-              <span class="panel-saved-badge" id="notes-saved-badge" data-i18n="panel.notesSaved">Saved</span>
-            </div>
-            <textarea class="notes-textarea" id="quick-notes-textarea" rows="5" data-i18n-placeholder="panel.notesPlaceholder" placeholder="Brain dump stray thoughts here..."></textarea>
-            <div class="panel-card-actions">
-              <button type="button" class="pill-btn" style="height:30px;padding:0 11px;font-size:0.78rem;" id="btn-notes-copy" data-i18n="panel.copyAll">Copy all</button>
-              <button type="button" class="pill-btn btn-danger-soft" style="height:30px;padding:0 11px;font-size:0.78rem;" id="btn-notes-clear" data-i18n="panel.clear">Clear</button>
-            </div>
-          </section>
+        <div class="side-panel-tabs" id="side-panel-tabs" hidden>
+          <button type="button" class="side-panel-tab-btn is-active" id="btn-panel-tab-notes" data-i18n="panel.tabNotes">Notes &amp; Tasks</button>
+          <button type="button" class="side-panel-tab-btn" id="btn-panel-tab-rpg" data-i18n="panel.tabRpg">RPG / Habits</button>
+        </div>
 
-          <!-- Mini Session To-Do -->
-          <section class="panel-card">
-            <div class="panel-card-head">
-              <h3 class="section-label" style="margin:0;" data-i18n="panel.tasksTitle">Session Tasks</h3>
-              <span class="panel-saved-badge" id="tasks-counter-badge">0/0</span>
-            </div>
-            <div class="tasks-progress-track">
-              <div class="tasks-progress-fill" id="tasks-progress-fill" style="width:0%;"></div>
-            </div>
-            <form class="task-add-form" id="form-new-task">
-              <input type="text" class="input-box" id="input-new-task" maxlength="120" data-i18n-placeholder="panel.taskPlaceholder" placeholder="Add a quick task...">
-              <button type="submit" class="btn-primary" id="btn-add-task" style="height:38px;padding:0 14px;font-size:0.82rem;" data-i18n="panel.addTask">Add</button>
-            </form>
-            <div class="tasks-list" id="tasks-list"></div>
-          </section>
+        <div class="side-panel-body">
+          <div class="panel-view" id="panel-view-notes" style="display:flex;flex-direction:column;gap:14px;">
+            <!-- Brain Dump Quick Notes -->
+            <section class="panel-card">
+              <div class="panel-card-head">
+                <h3 class="section-label" style="margin:0;" data-i18n="panel.notesTitle">Quick Notes</h3>
+                <span class="panel-saved-badge" id="notes-saved-badge" data-i18n="panel.notesSaved">Saved</span>
+              </div>
+              <textarea class="notes-textarea" id="quick-notes-textarea" rows="5" data-i18n-placeholder="panel.notesPlaceholder" placeholder="Brain dump stray thoughts here..."></textarea>
+              <div class="panel-card-actions">
+                <button type="button" class="pill-btn" style="height:30px;padding:0 11px;font-size:0.78rem;" id="btn-notes-copy" data-i18n="panel.copyAll">Copy all</button>
+                <button type="button" class="pill-btn btn-danger-soft" style="height:30px;padding:0 11px;font-size:0.78rem;" id="btn-notes-clear" data-i18n="panel.clear">Clear</button>
+              </div>
+            </section>
+
+            <!-- Mini Session To-Do -->
+            <section class="panel-card">
+              <div class="panel-card-head">
+                <h3 class="section-label" style="margin:0;" data-i18n="panel.tasksTitle">Session Tasks</h3>
+                <span class="panel-saved-badge" id="tasks-counter-badge">0/0</span>
+              </div>
+              <div class="tasks-progress-track">
+                <div class="tasks-progress-fill" id="tasks-progress-fill" style="width:0%;"></div>
+              </div>
+              <form class="task-add-form" id="form-new-task" style="flex-wrap:wrap;">
+                <input type="text" class="input-box" id="input-new-task" maxlength="120" style="flex:1 1 130px;min-width:0;" data-i18n-placeholder="panel.taskPlaceholder" placeholder="Add a quick task...">
+                <select class="difficulty-select" id="select-task-difficulty" hidden style="height:38px;">
+                  <option value="easy" data-i18n="rpg.diffEasy">Easy (+15 XP)</option>
+                  <option value="medium" selected data-i18n="rpg.diffMedium">Medium (+30 XP)</option>
+                  <option value="hard" data-i18n="rpg.diffHard">Hard (+60 XP)</option>
+                </select>
+                <button type="submit" class="btn-primary" id="btn-add-task" style="height:38px;padding:0 14px;font-size:0.82rem;" data-i18n="panel.addTask">Add</button>
+              </form>
+              <div class="tasks-list" id="tasks-list"></div>
+            </section>
+          </div>
+
+          <div class="panel-view" id="panel-view-rpg" hidden style="display:flex;flex-direction:column;gap:14px;"></div>
         </div>
       </aside>
     </div>

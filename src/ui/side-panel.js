@@ -1,4 +1,5 @@
 import { loadNotes, saveNotes, loadTasks, saveTasks, normalizeTasks } from '../core/storage.js';
+import { TASK_DIFFICULTIES } from '../core/gamification.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -14,6 +15,8 @@ export function createSidePanel({
   getPrefs,
   onTogglePin,
   onToast,
+  onTaskXpClaim,
+  onTasksChange,
   onPanelToggle,
 }) {
   const rootEl = document.documentElement;
@@ -32,6 +35,7 @@ export function createSidePanel({
 
   const taskForm = document.getElementById('form-new-task');
   const taskInput = document.getElementById('input-new-task');
+  const taskDiffSelect = document.getElementById('select-task-difficulty');
   const tasksListEl = document.getElementById('tasks-list');
   const tasksCounterEl = document.getElementById('tasks-counter-badge');
   const tasksProgressFill = document.getElementById('tasks-progress-fill');
@@ -47,7 +51,8 @@ export function createSidePanel({
   notesTextarea.value = notes;
 
   function syncAttributes() {
-    const pinned = Boolean(getPrefs().sidePanelPinned);
+    const prefs = getPrefs();
+    const pinned = Boolean(prefs.sidePanelPinned);
     rootEl.setAttribute('data-panel-open', String(isOpenFlag));
     rootEl.setAttribute('data-panel-pinned', String(pinned));
 
@@ -59,6 +64,10 @@ export function createSidePanel({
     pinBtn.setAttribute('aria-pressed', String(pinned));
     pinBtn.title = pinned ? t('panel.unpin') : t('panel.pin');
     pinBtn.setAttribute('aria-label', pinned ? t('panel.unpin') : t('panel.pin'));
+
+    if (taskDiffSelect) {
+      taskDiffSelect.hidden = !prefs.rpgSystemEnabled;
+    }
   }
 
   function syncCurrentFocusBanner() {
@@ -76,7 +85,58 @@ export function createSidePanel({
     badgeDot.hidden = !hasContent;
   }
 
+  function addTask(text, difficulty = 'medium') {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    const id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const safeDiff = difficulty === 'easy' || difficulty === 'hard' ? difficulty : 'medium';
+    tasks = [...tasks, { id, text: clean.slice(0, 120), done: false, isFocused: false, difficulty: safeDiff, xpClaimed: false }];
+    saveTasks(tasks);
+    renderTasks();
+    if (onTasksChange) onTasksChange(tasks);
+  }
+
+  function toggleTask(id, nextDone) {
+    let awardedTask = null;
+    tasks = tasks.map((tk) => {
+      if (tk.id !== id) return tk;
+      let xpClaimed = tk.xpClaimed;
+      if (nextDone && !tk.xpClaimed && getPrefs().rpgSystemEnabled) {
+        xpClaimed = true;
+        awardedTask = tk;
+      }
+      return { ...tk, done: nextDone, xpClaimed };
+    });
+    saveTasks(tasks);
+    if (awardedTask && onTaskXpClaim) {
+      onTaskXpClaim(awardedTask);
+    }
+    renderTasks();
+    if (onTasksChange) onTasksChange(tasks);
+  }
+
+  function focusTask(id) {
+    const target = tasks.find((tk) => tk.id === id);
+    const nextFocus = !(target && target.isFocused);
+    tasks = tasks.map((tk) => ({
+      ...tk,
+      isFocused: tk.id === id ? nextFocus : false,
+      done: tk.id === id && nextFocus ? false : tk.done,
+    }));
+    saveTasks(tasks);
+    renderTasks();
+    if (onTasksChange) onTasksChange(tasks);
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter((tk) => tk.id !== id);
+    saveTasks(tasks);
+    renderTasks();
+    if (onTasksChange) onTasksChange(tasks);
+  }
+
   function renderTasks() {
+    const prefs = getPrefs();
     const total = tasks.length;
     const doneCount = tasks.filter((tk) => tk.done).length;
     tasksCounterEl.textContent = `${doneCount}/${total}`;
@@ -87,54 +147,37 @@ export function createSidePanel({
       tasksListEl.innerHTML = `<p class="modal-subtitle" style="margin:4px 0 0;">${t('panel.tasksEmpty')}</p>`;
     } else {
       tasksListEl.innerHTML = tasks
-        .map(
-          (tk) => `
-        <div class="task-item ${tk.done ? 'is-done' : ''} ${tk.isFocused ? 'is-focused' : ''}" data-task-id="${escapeHtml(tk.id)}">
-          <input type="checkbox" class="task-checkbox" data-toggle-task="${escapeHtml(tk.id)}" ${tk.done ? 'checked' : ''} aria-label="${escapeHtml(tk.text)}">
-          <span class="task-text" title="${escapeHtml(tk.text)}">${escapeHtml(tk.text)}</span>
-          <button type="button" class="task-icon-btn ${tk.isFocused ? 'is-active' : ''}" data-focus-task="${escapeHtml(tk.id)}" title="${tk.isFocused ? t('panel.unfocusTask') : t('panel.focusTask')}" aria-label="${tk.isFocused ? t('panel.unfocusTask') : t('panel.focusTask')}">◎</button>
-          <button type="button" class="task-icon-btn btn-danger-soft" data-del-task="${escapeHtml(tk.id)}" title="${t('panel.deleteTask')}" aria-label="${t('panel.deleteTask')}">✕</button>
-        </div>
-      `
-        )
+        .map((tk) => {
+          const xpBadge = prefs.rpgSystemEnabled
+            ? `<span class="diff-pill">+${TASK_DIFFICULTIES[tk.difficulty || 'medium'].xp}</span>`
+            : '';
+          return `
+            <div class="task-item ${tk.done ? 'is-done' : ''} ${tk.isFocused ? 'is-focused' : ''}" data-task-id="${escapeHtml(tk.id)}">
+              <input type="checkbox" class="task-checkbox" data-toggle-task="${escapeHtml(tk.id)}" ${tk.done ? 'checked' : ''} aria-label="${escapeHtml(tk.text)}">
+              <span class="task-text" title="${escapeHtml(tk.text)}">${escapeHtml(tk.text)}</span>
+              ${xpBadge}
+              <button type="button" class="task-icon-btn ${tk.isFocused ? 'is-active' : ''}" data-focus-task="${escapeHtml(tk.id)}" title="${tk.isFocused ? t('panel.unfocusTask') : t('panel.focusTask')}" aria-label="${tk.isFocused ? t('panel.unfocusTask') : t('panel.focusTask')}">◎</button>
+              <button type="button" class="task-icon-btn btn-danger-soft" data-del-task="${escapeHtml(tk.id)}" title="${t('panel.deleteTask')}" aria-label="${t('panel.deleteTask')}">✕</button>
+            </div>
+          `;
+        })
         .join('');
 
       tasksListEl.querySelectorAll('[data-toggle-task]').forEach((cb) => {
         cb.addEventListener('change', () => {
-          const id = cb.getAttribute('data-toggle-task');
-          tasks = tasks.map((tk) => (tk.id === id ? { ...tk, done: cb.checked } : tk));
-          saveTasks(tasks);
-          renderTasks();
-          syncCurrentFocusBanner();
-          syncBadgeDot();
+          toggleTask(cb.getAttribute('data-toggle-task'), cb.checked);
         });
       });
 
       tasksListEl.querySelectorAll('[data-focus-task]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-focus-task');
-          const target = tasks.find((tk) => tk.id === id);
-          const nextFocus = !(target && target.isFocused);
-          tasks = tasks.map((tk) => ({
-            ...tk,
-            isFocused: tk.id === id ? nextFocus : false,
-            done: tk.id === id && nextFocus ? false : tk.done,
-          }));
-          saveTasks(tasks);
-          renderTasks();
-          syncCurrentFocusBanner();
-          syncBadgeDot();
+          focusTask(btn.getAttribute('data-focus-task'));
         });
       });
 
       tasksListEl.querySelectorAll('[data-del-task]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-del-task');
-          tasks = tasks.filter((tk) => tk.id !== id);
-          saveTasks(tasks);
-          renderTasks();
-          syncCurrentFocusBanner();
-          syncBadgeDot();
+          deleteTask(btn.getAttribute('data-del-task'));
         });
       });
     }
@@ -176,19 +219,15 @@ export function createSidePanel({
     e.preventDefault();
     const text = taskInput.value.trim();
     if (!text) return;
-    const id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-    tasks = [...tasks, { id, text: text.slice(0, 120), done: false, isFocused: false }];
-    saveTasks(tasks);
+    const diff = taskDiffSelect && !taskDiffSelect.hidden ? taskDiffSelect.value : 'medium';
+    addTask(text, diff);
     taskInput.value = '';
-    renderTasks();
   });
 
   focusCompleteBtn.addEventListener('click', () => {
     const focused = tasks.find((tk) => tk.isFocused && !tk.done);
     if (!focused) return;
-    tasks = tasks.map((tk) => (tk.id === focused.id ? { ...tk, done: true } : tk));
-    saveTasks(tasks);
-    renderTasks();
+    toggleTask(focused.id, true);
   });
 
   function open() {
@@ -233,6 +272,11 @@ export function createSidePanel({
     toggle,
     isOpen: () => isOpenFlag,
     isBlockingOverlay: () => isOpenFlag && !isDesktopPinnedMode(),
+    getTasks: () => tasks,
+    addTask,
+    toggleTask,
+    focusTask,
+    deleteTask,
     refreshLang: () => {
       syncAttributes();
       renderTasks();

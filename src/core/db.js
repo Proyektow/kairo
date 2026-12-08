@@ -114,6 +114,31 @@ export async function deleteSession(id) {
   });
 }
 
+export async function updateSessionTag(sessionId, { tagId, tagName, tagColor }) {
+  const db = await openDB();
+  if (!db) {
+    const existing = memoryFallback.sessions.get(sessionId);
+    if (!existing) return null;
+    const updated = { ...existing, tagId, tagName, tagColor };
+    memoryFallback.sessions.set(sessionId, updated);
+    return updated;
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_SESSIONS, 'readwrite');
+    const store = tx.objectStore(STORE_SESSIONS);
+    const getReq = store.get(sessionId);
+    let updatedRecord = null;
+    getReq.onsuccess = () => {
+      const existing = getReq.result;
+      if (!existing) return;
+      updatedRecord = { ...existing, tagId, tagName, tagColor };
+      store.put(updatedRecord);
+    };
+    tx.oncomplete = () => resolve(updatedRecord);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export async function bulkPutSessions(records) {
   if (!Array.isArray(records) || records.length === 0) return;
   const db = await openDB();

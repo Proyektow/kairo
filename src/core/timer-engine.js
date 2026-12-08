@@ -435,3 +435,55 @@ export function hydrateRestoredState(savedState, fallbackConfig, fallbackTagId) 
     config,
   };
 }
+
+export function splitSessionAcrossMidnight(record) {
+  if (!record || typeof record !== 'object') return [];
+  const start = Number(record.startedAt);
+  const end = Number(record.endedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return [record];
+  }
+  if (localDateKey(start) === localDateKey(end)) {
+    return [record];
+  }
+
+  const spans = [];
+  let cursor = start;
+  while (cursor < end) {
+    const d = new Date(cursor);
+    const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+    const sliceEnd = Math.min(end, nextMidnight);
+    spans.push({ start: cursor, end: sliceEnd, dateKey: localDateKey(cursor) });
+    if (sliceEnd >= end) break;
+    cursor = sliceEnd;
+  }
+
+  if (spans.length <= 1) return [record];
+
+  const totalSpan = Math.max(1, end - start);
+  const totalFocus = Math.max(0, Math.round(Number(record.focusMs) || 0));
+  const totalBreak = Math.max(0, Math.round(Number(record.breakMs) || 0));
+
+  let remFocus = totalFocus;
+  let remBreak = totalBreak;
+
+  return spans.map((sp, idx) => {
+    const isLast = idx === spans.length - 1;
+    const ratio = (sp.end - sp.start) / totalSpan;
+    const focusMs = isLast ? remFocus : Math.min(remFocus, Math.round(totalFocus * ratio));
+    const breakMs = isLast ? remBreak : Math.min(remBreak, Math.round(totalBreak * ratio));
+    remFocus -= focusMs;
+    remBreak -= breakMs;
+
+    return {
+      ...record,
+      id: idx === 0 ? record.id : `${record.id}-d${idx}`,
+      startedAt: sp.start,
+      endedAt: sp.end,
+      dateKey: sp.dateKey,
+      focusMs,
+      breakMs,
+      breakCount: idx === 0 ? (record.breakCount || 0) : 0,
+    };
+  });
+}

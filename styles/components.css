@@ -1150,6 +1150,8 @@ input[type="range"].kairo-range::-moz-range-thumb {
     right: auto;
     bottom: auto;
     width: 340px;
+    max-height: calc(100dvh - 86px);
+    min-height: 0;
     flex-shrink: 0;
     z-index: var(--z-chrome);
     background: var(--surface);

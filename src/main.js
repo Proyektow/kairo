@@ -12,6 +12,8 @@ import {
   discardSession,
   completeOrFinishSession,
   hydrateRestoredState,
+  localDateKey,
+  splitSessionAcrossMidnight,
 } from './core/timer-engine.js';
 import {
   loadPrefs,
@@ -22,10 +24,10 @@ import {
 } from './core/storage.js';
 import {
   openDB,
-  addSession,
   getAllSessions,
   deleteSession,
   bulkPutSessions,
+  updateSessionTag,
   clearSessions,
   saveBackground,
   getAllBackgrounds,
@@ -35,8 +37,26 @@ import {
 import { createWakeLockManager } from './core/wake-lock.js';
 import { createAudioEngine } from './core/audio-engine.js';
 import { createOledShiftController } from './core/oled-shift.js';
-import { formatDurationCompact } from './core/stats.js';
+import { computeStats, formatDurationCompact } from './core/stats.js';
 import { buildBackupPayload, validateAndParseBackup, exportBackupFile } from './core/backup.js';
+import {
+  PLANT_SPECIES,
+  EXPEDITION_BIOMES,
+  COMPANION_CREATURES,
+  COMPANION_ACTIVITIES,
+  TASK_DIFFICULTIES,
+  loadGamification,
+  saveGamification,
+  applyXpAndCoins,
+  rolloverDailyHabits,
+  awardFocusSession,
+  checkAndAwardDailyGoalBonus,
+  toggleHabitComplete,
+  purchaseCatalogItem,
+  equipCatalogItem,
+  redeemRealReward,
+} from './core/gamification.js';
+import { loadPresets, savePresets, addPreset, removePreset } from './core/presets.js';
 
 import { createToast } from './ui/toast.js';
 import { createZenModeController } from './ui/zen-mode.js';
@@ -48,6 +68,9 @@ import { createAudioPopover } from './ui/audio-popover.js';
 import { createTagManager } from './ui/tag-manager.js';
 import { createStatsModal } from './ui/stats-modal.js';
 import { createSidePanel } from './ui/side-panel.js';
+import { createSceneRenderer } from './ui/scene-renderer.js';
+import { createRpgPanel } from './ui/rpg-panel.js';
+import { createPresetsBar } from './ui/presets-bar.js';
 
 async function bootstrap() {
   let prefs = loadPrefs();
@@ -59,6 +82,8 @@ async function bootstrap() {
     ? hydrateRestoredState(savedSession, prefs.timerConfig, prefs.activeTagId)
     : createInitialState(prefs.timerConfig, prefs.activeTagId, prefs.mode);
 
+  let gamificationState = loadGamification();
+  let presets = loadPresets();
   let sessions = [];
   let backgrounds = [];
   let activeBgObjectUrl = null;
@@ -74,6 +99,9 @@ async function bootstrap() {
   const fullscreenBtn = document.getElementById('btn-fullscreen');
   const iconFsEnter = document.getElementById('icon-fs-enter');
   const iconFsExit = document.getElementById('icon-fs-exit');
+  const dailyGoalStripEl = document.getElementById('daily-goal-strip');
+  const dailyGoalLabelEl = document.getElementById('daily-goal-label');
+  const dailyGoalFillEl = document.getElementById('daily-goal-fill');
 
   const toast = createToast(document.getElementById('toast-banner'));
   const audioEngine = createAudioEngine();
@@ -98,6 +126,9 @@ async function bootstrap() {
   let ritualOverlay;
   let sidePanel;
   let zenMode;
+  let sceneRenderer;
+  let rpgPanel;
+  let presetsBar;
 
   function isModalOrPopoverOpen() {
     return Boolean(
@@ -142,6 +173,150 @@ async function bootstrap() {
 
   function persistPrefs() {
     savePrefs(prefs);
+  }
+
+  let lastDailyGoalKey = '';
+  let lastPresetsBarKey = '';
+
+  function getCurrentSnapshot(now = Date.now()) {
+    return timerState.mode === 'clock'
+      ? computeClockModeSnapshot(now, { format: prefs.clockFormat, lang: i18n.getLang() })
+      : computeSnapshot(timerState, now);
+  }
+
+  function persistGamification(next) {
+    gamificationState = next;
+    saveGamification(gamificationState);
+    if (rpgPanel) rpgPanel.render();
+    if (sceneRenderer) sceneRenderer.render(timerState, getCurrentSnapshot());
+    if (statsModal) statsModal.refreshIfOpen();
+  }
+
+  function runHabitRollover({ silent = false } = {}) {
+    const today = localDateKey();
+    if (gamificationState.lastHabitRolloverDateKey === today) return;
+    const roll = rolloverDailyHabits(gamificationState, today);
+    persistGamification(roll.nextState);
+    if (!silent) {
+      if (roll.revived) {
+        toast.show(t('toast.hpRevived'));
+      } else if (roll.hpPenalty > 0) {
+        toast.show(t('toast.hpPenalty', { hp: roll.hpPenalty }));
+      }
+    }
+  }
+
+  function getTodayFocusMs(snapshot = null) {
+    const today = localDateKey();
+    let savedTodayMs = 0;
+    for (const s of sessions) {
+      if (s.dateKey === today) savedTodayMs += s.focusMs || 0;
+    }
+    const inFocusPhase =
+      timerState.mode !== 'clock' &&
+      timerState.status !== 'idle' &&
+      (timerState.mode !== 'pomodoro' || timerState.pomodoroPhase === 'focus');
+    const liveMs = inFocusPhase && snapshot ? snapshot.liveFocusMs || 0 : 0;
+    return savedTodayMs + liveMs;
+  }
+
+  function renderDailyGoal(snapshot = null, force = false) {
+    if (!prefs.dailyGoalEnabled || timerState.mode === 'clock') {
+      if (!dailyGoalStripEl.hidden) dailyGoalStripEl.hidden = true;
+      lastDailyGoalKey = '';
+      return;
+    }
+    dailyGoalStripEl.hidden = false;
+    const todayMs = getTodayFocusMs(snapshot);
+    const goalMin = prefs.dailyGoalMin || 120;
+    const currentMin = Math.floor(todayMs / 60_000);
+    const cacheKey = `${currentMin}|${goalMin}|${prefs.lang}`;
+    if (!force && cacheKey === lastDailyGoalKey) return;
+    lastDailyGoalKey = cacheKey;
+
+    const targetMs = goalMin * 60_000;
+    const pct = Math.min(100, Math.round((todayMs / Math.max(1, targetMs)) * 100));
+    dailyGoalLabelEl.textContent = t('goal.label', {
+      current: formatDurationCompact(currentMin * 60_000),
+      target: formatDurationCompact(targetMs),
+    });
+    dailyGoalFillEl.style.width = `${pct}%`;
+    dailyGoalStripEl.classList.toggle('is-complete', todayMs >= targetMs);
+  }
+
+  function syncPresetsBarIfNeeded(force = false) {
+    if (!presetsBar) return;
+    const key = `${timerState.status}|${timerState.mode}|${prefs.lang}`;
+    if (force || key !== lastPresetsBarKey) {
+      lastPresetsBarKey = key;
+      presetsBar.render();
+    }
+  }
+
+  async function recordFocusCompletion(completedRecord) {
+    const slices = splitSessionAcrossMidnight(completedRecord);
+    await bulkPutSessions(slices);
+    sessions = await getAllSessions();
+
+    const awardRes = awardFocusSession(gamificationState, {
+      focusMs: completedRecord.focusMs,
+      completedTarget: completedRecord.completedTarget,
+      dateKey: completedRecord.dateKey,
+      tagId: completedRecord.tagId,
+      sceneEnabled: prefs.gamifiedSceneEnabled,
+    });
+    let nextGam = awardRes.nextState;
+
+    const todayKey = localDateKey();
+    let todayFocusMs = 0;
+    for (const s of sessions) {
+      if (s.dateKey === todayKey) todayFocusMs += s.focusMs || 0;
+    }
+
+    const goalRes = prefs.dailyGoalEnabled
+      ? checkAndAwardDailyGoalBonus(nextGam, {
+          todayFocusMs,
+          dailyGoalMin: prefs.dailyGoalMin,
+          todayKey,
+        })
+      : { nextState: nextGam, awarded: false, xpGained: 0, coinsGained: 0, leveledUp: false };
+    nextGam = goalRes.nextState;
+
+    if (sceneRenderer) sceneRenderer.flashCompleted();
+    persistGamification(nextGam);
+    renderDailyGoal(null, true);
+    statsModal.refreshIfOpen();
+
+    const toastParts = [
+      t('toast.sessionSaved', {
+        duration: formatDurationCompact(completedRecord.focusMs),
+      }),
+    ];
+    if (prefs.rpgSystemEnabled || prefs.gamifiedSceneEnabled) {
+      const totalXp = awardRes.rewardSummary.xpGained + (goalRes.awarded ? goalRes.xpGained : 0);
+      const totalCoins = awardRes.rewardSummary.coinsGained + (goalRes.awarded ? goalRes.coinsGained : 0);
+      toastParts.push(t('toast.xpEarned', { xp: totalXp, coins: totalCoins }));
+    }
+    if (goalRes.awarded) {
+      toastParts.push(t('goal.reached'));
+    }
+    if (goalRes.leveledUp || awardRes.rewardSummary.leveledUp) {
+      toastParts.push(
+        t('toast.levelUp', {
+          level: goalRes.awarded ? goalRes.newLevel : awardRes.rewardSummary.newLevel,
+        })
+      );
+    }
+    if (awardRes.rewardSummary.lootDrop) {
+      const drop = awardRes.rewardSummary.lootDrop;
+      const itemLabel = drop.type === 'accessory'
+        ? t(`accessory.${drop.id}`)
+        : drop.type === 'title'
+          ? t(`title.${drop.id}`)
+          : `+${drop.amount} ✨`;
+      toastParts.push(t('toast.lootDrop', { item: itemLabel }));
+    }
+    toast.show(toastParts.join(' · '));
   }
 
   function applyVisualPrefs() {
@@ -196,11 +371,10 @@ async function bootstrap() {
   }
 
   function renderFrame({ animateFlip = false } = {}) {
+    runHabitRollover({ silent: false });
     const now = Date.now();
     const isClockMode = timerState.mode === 'clock';
-    const snapshot = isClockMode
-      ? computeClockModeSnapshot(now, { format: prefs.clockFormat, lang: i18n.getLang() })
-      : computeSnapshot(timerState, now);
+    const snapshot = getCurrentSnapshot(now);
 
     if (!isClockMode && snapshot.isOvertimeComplete) {
       handleNaturalCompletion(now);
@@ -215,6 +389,9 @@ async function bootstrap() {
       clockStyle: prefs.clockStyle,
       minUnitLabel: t('clock.minUnit'),
     });
+    if (sceneRenderer) sceneRenderer.render(timerState, snapshot);
+    renderDailyGoal(snapshot);
+    syncPresetsBarIfNeeded(false);
     updateDocumentTitle(snapshot);
   }
 
@@ -244,19 +421,13 @@ async function bootstrap() {
       }
 
       if (result.completedRecord) {
-        await addSession(result.completedRecord);
-        sessions = await getAllSessions();
-        statsModal.refreshIfOpen();
-        toast.show(
-          t('toast.sessionSaved', {
-            duration: formatDurationCompact(result.completedRecord.focusMs),
-          })
-        );
+        await recordFocusCompletion(result.completedRecord);
       } else if (result.completionKind === 'pomodoroBreak') {
         toast.show(t('toast.pomodoroBreakDone'));
       }
 
       renderFrame({ animateFlip: false });
+      syncPresetsBarIfNeeded(true);
     } finally {
       completingLock = false;
     }
@@ -269,6 +440,7 @@ async function bootstrap() {
     await wakeLock.sync(false);
     zenMode.sync();
     renderFrame({ animateFlip: false });
+    syncPresetsBarIfNeeded(true);
     if (showToast) toast.show(t('toast.blockReset'));
   }
 
@@ -313,7 +485,202 @@ async function bootstrap() {
       persistPrefs();
     },
     onToast: (msg) => toast.show(msg),
+    onTaskXpClaim: (task) => {
+      if (!prefs.rpgSystemEnabled) return;
+      const diff = TASK_DIFFICULTIES[task.difficulty || 'medium'] || TASK_DIFFICULTIES.medium;
+      const res = applyXpAndCoins(gamificationState, {
+        xpDelta: diff.xp,
+        coinsDelta: diff.coins,
+        hpDelta: gamificationState.philosophy === 'challenge' ? 4 : 0,
+      });
+      persistGamification(res.nextState);
+      const parts = [t('toast.xpEarned', { xp: diff.xp, coins: diff.coins })];
+      if (res.leveledUp) {
+        parts.push(t('toast.levelUp', { level: res.newLevel }));
+      }
+      toast.show(parts.join(' · '));
+    },
+    onTasksChange: () => {
+      if (rpgPanel) rpgPanel.render();
+    },
     onPanelToggle: () => zenMode.sync(),
+  });
+
+  sceneRenderer = createSceneRenderer({
+    t,
+    getPrefs: () => prefs,
+    getGamification: () => gamificationState,
+    onSelectScene: (sceneId) => {
+      persistGamification({ ...gamificationState, activeScene: sceneId });
+    },
+    onCycleOption: () => {
+      const g = gamificationState;
+      if (g.activeScene === 'botany') {
+        const pool = PLANT_SPECIES.filter((s) => g.unlockedItems.includes(`species:${s.id}`));
+        const activePool = pool.length > 0 ? pool : [PLANT_SPECIES[0]];
+        const idx = activePool.findIndex((s) => s.id === g.selectedSpecies);
+        const nextSp = activePool[(idx + 1) % activePool.length];
+        persistGamification({ ...g, selectedSpecies: nextSp.id });
+      } else if (g.activeScene === 'expedition') {
+        const pool = EXPEDITION_BIOMES.filter((b) => g.unlockedItems.includes(`biome:${b.id}`));
+        const activePool = pool.length > 0 ? pool : [EXPEDITION_BIOMES[0]];
+        const idx = activePool.findIndex((b) => b.id === g.selectedBiome);
+        const nextBiome = activePool[(idx + 1) % activePool.length];
+        persistGamification({ ...g, selectedBiome: nextBiome.id });
+      } else if (g.activeScene === 'companion') {
+        const actIdx = COMPANION_ACTIVITIES.indexOf(g.companionActivity);
+        const nextAct = COMPANION_ACTIVITIES[(actIdx + 1) % COMPANION_ACTIVITIES.length];
+        persistGamification({ ...g, companionActivity: nextAct });
+      }
+    },
+  });
+
+  rpgPanel = createRpgPanel({
+    t,
+    getPrefs: () => prefs,
+    getGamification: () => gamificationState,
+    getTasks: () => sidePanel.getTasks(),
+    getStreak: () => computeStats(sessions, prefs.tags).currentStreak,
+    onAddHabit: (name) => {
+      const clean = String(name || '').trim().slice(0, 64);
+      if (!clean) return;
+      const habit = {
+        id: `hab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        name: clean,
+        streak: 0,
+        completedToday: false,
+        lastCompletedDateKey: null,
+      };
+      persistGamification({
+        ...gamificationState,
+        habits: [...gamificationState.habits, habit],
+      });
+    },
+    onCompleteHabit: (habitId) => {
+      const res = toggleHabitComplete(gamificationState, habitId, localDateKey());
+      if (!res.awarded) return;
+      persistGamification(res.nextState);
+      const parts = [t('toast.xpEarned', { xp: res.xpGained, coins: res.coinsGained })];
+      if (res.leveledUp) {
+        parts.push(t('toast.levelUp', { level: res.newLevel }));
+      }
+      toast.show(parts.join(' · '));
+    },
+    onDeleteHabit: (habitId) => {
+      persistGamification({
+        ...gamificationState,
+        habits: gamificationState.habits.filter((h) => h.id !== habitId),
+      });
+    },
+    onAddMission: (text, diff) => sidePanel.addTask(text, diff),
+    onToggleMission: (id, done) => sidePanel.toggleTask(id, done),
+    onFocusMission: (id) => sidePanel.focusTask(id),
+    onDeleteMission: (id) => sidePanel.deleteTask(id),
+    onBuyItem: (key, cost) => {
+      const res = purchaseCatalogItem(gamificationState, key, cost);
+      if (!res.ok) {
+        toast.show(t('rpg.notEnoughCoins'));
+        return;
+      }
+      const [cat, id] = String(key).split(':');
+      const nextEquipped = cat && id ? equipCatalogItem(res.nextState, cat, id) : res.nextState;
+      persistGamification(nextEquipped);
+    },
+    onEquipItem: (cat, id) => {
+      persistGamification(equipCatalogItem(gamificationState, cat, id));
+    },
+    onCreateRealReward: ({ name, cost }) => {
+      const clean = String(name || '').trim().slice(0, 64);
+      if (!clean) return;
+      const safeCost = Math.max(1, Math.min(10000, Math.round(Number(cost) || 50)));
+      const reward = {
+        id: `rew-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        name: clean,
+        cost: safeCost,
+        redeemedCount: 0,
+      };
+      persistGamification({
+        ...gamificationState,
+        realRewards: [...gamificationState.realRewards, reward],
+      });
+    },
+    onRedeemRealReward: (id) => {
+      const res = redeemRealReward(gamificationState, id);
+      if (!res.ok) {
+        toast.show(t('rpg.notEnoughCoins'));
+        return;
+      }
+      persistGamification(res.nextState);
+      toast.show(t('toast.rewardRedeemed', { name: res.reward.name, cost: res.reward.cost }));
+    },
+    onDeleteRealReward: (id) => {
+      persistGamification({
+        ...gamificationState,
+        realRewards: gamificationState.realRewards.filter((r) => r.id !== id),
+      });
+    },
+  });
+
+  presetsBar = createPresetsBar({
+    t,
+    getPrefs: () => prefs,
+    getState: () => timerState,
+    getPresets: () => presets,
+    onApplyPreset: (id) => {
+      const preset = presets.find((p) => p.id === id);
+      if (!preset || timerState.status !== 'idle') return;
+      const validTagId = prefs.tags.some((tg) => tg.id === preset.tagId) ? preset.tagId : prefs.activeTagId;
+      prefs = {
+        ...prefs,
+        mode: preset.mode,
+        timerConfig: preset.timerConfig,
+        activeTagId: validTagId,
+        audioTrack: preset.audioTrack || 'none',
+      };
+      persistPrefs();
+      if (preset.speciesId && gamificationState.unlockedItems.includes(`species:${preset.speciesId}`)) {
+        persistGamification({ ...gamificationState, selectedSpecies: preset.speciesId });
+      }
+      timerState = createInitialState(prefs.timerConfig, prefs.activeTagId, prefs.mode);
+      audioEngine.syncSettings({
+        track: prefs.audioTrack,
+        volume: prefs.audioVolume,
+        isMuted: prefs.audioMuted,
+      });
+      audioPopover.syncQuickControls();
+      tagManager.syncActivePill();
+      controls.refreshPopoverIfOpen();
+      themeStudio.refreshIfOpen();
+      renderFrame({ animateFlip: false });
+      syncPresetsBarIfNeeded(true);
+      toast.show(t('presets.applied', { name: preset.name }));
+    },
+    onSaveCurrentAsPreset: (name) => {
+      const item = {
+        id: `pre-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        name,
+        mode: timerState.mode === 'clock' ? 'pomodoro' : timerState.mode,
+        timerConfig: { ...timerState.config },
+        tagId: prefs.activeTagId,
+        speciesId: gamificationState.selectedSpecies,
+        audioTrack: prefs.audioTrack,
+      };
+      const res = addPreset(presets, item);
+      if (!res.ok) {
+        toast.show(t('presets.limitReached'));
+        return;
+      }
+      presets = res.presets;
+      savePresets(presets);
+      syncPresetsBarIfNeeded(true);
+      toast.show(t('presets.saved', { name: item.name }));
+    },
+    onDeletePreset: (id) => {
+      presets = removePreset(presets, id);
+      savePresets(presets);
+      syncPresetsBarIfNeeded(true);
+    },
+    onErrorToast: (msg) => toast.show(msg),
   });
 
   controls = createControlsController({
@@ -325,6 +692,7 @@ async function bootstrap() {
       prefs = { ...prefs, mode: timerState.mode };
       persistPrefs();
       renderFrame({ animateFlip: false });
+      syncPresetsBarIfNeeded(true);
       await wakeLock.sync(isClockOrTimerRunning());
       zenMode.sync();
       if (timerState.mode === 'clock') startTickLoop();
@@ -365,6 +733,7 @@ async function bootstrap() {
       await wakeLock.sync(true);
       zenMode.sync();
       renderFrame({ animateFlip: false });
+      syncPresetsBarIfNeeded(true);
       startTickLoop();
     },
     onTakeBreak: () => {
@@ -396,19 +765,13 @@ async function bootstrap() {
       zenMode.sync();
 
       if (result.completedRecord) {
-        await addSession(result.completedRecord);
-        sessions = await getAllSessions();
-        statsModal.refreshIfOpen();
-        toast.show(
-          t('toast.sessionSaved', {
-            duration: formatDurationCompact(result.completedRecord.focusMs),
-          })
-        );
+        await recordFocusCompletion(result.completedRecord);
       } else {
         toast.show(t('toast.sessionTooShort'));
       }
 
       renderFrame({ animateFlip: false });
+      syncPresetsBarIfNeeded(true);
     },
     onDiscard: () => resetCurrentBlock({ showToast: false }),
     onSkipPomodoroPhase: async () => {
@@ -425,6 +788,7 @@ async function bootstrap() {
       await wakeLock.sync(false);
       zenMode.sync();
       renderFrame({ animateFlip: false });
+      syncPresetsBarIfNeeded(true);
     },
     onToggleRitual: () => {
       prefs = { ...prefs, ritualEnabled: !prefs.ritualEnabled };
@@ -457,6 +821,7 @@ async function bootstrap() {
   themeStudio = createThemeStudio({
     t,
     getPrefs: () => prefs,
+    getGamification: () => gamificationState,
     getBackgrounds: () => backgrounds,
     onSelectTheme: (themeId) => {
       prefs = { ...prefs, theme: themeId, useCustomBg: false };
@@ -525,16 +890,30 @@ async function bootstrap() {
       const nextSec = partial.ritualDurationSec !== undefined
         ? Math.max(3, Math.min(60, Math.round(Number(partial.ritualDurationSec) || 10)))
         : prefs.ritualDurationSec;
+      const nextGoalMin = partial.dailyGoalMin !== undefined
+        ? Math.max(15, Math.min(720, Math.round(Number(partial.dailyGoalMin) || 120)))
+        : prefs.dailyGoalMin;
       prefs = {
         ...prefs,
         ...partial,
         ritualDurationSec: nextSec,
+        dailyGoalMin: nextGoalMin,
       };
       persistPrefs();
       applyVisualPrefs();
       audioPopover.refreshIfOpen();
+      sidePanel.refreshLang();
+      rpgPanel.render();
+      renderDailyGoal(null, true);
       zenMode.sync();
       renderFrame({ animateFlip: false });
+    },
+    onUpdateGamification: (partial) => {
+      const next = { ...gamificationState, ...partial };
+      if (next.philosophy === 'compassionate') {
+        next.hp = next.maxHp;
+      }
+      persistGamification(next);
     },
     onModalToggle: () => zenMode.sync(),
   });
@@ -607,6 +986,7 @@ async function bootstrap() {
       };
       timerState = { ...timerState, tagId: id };
       persistPrefs();
+      syncPresetsBarIfNeeded(true);
     },
     onUpdateTag: (tagId, { name, color }) => {
       prefs = {
@@ -617,6 +997,7 @@ async function bootstrap() {
       };
       persistPrefs();
       statsModal.refreshIfOpen();
+      syncPresetsBarIfNeeded(true);
     },
     onDeleteTag: (tagId) => {
       const remaining = prefs.tags.filter((tg) => tg.id !== tagId);
@@ -626,6 +1007,7 @@ async function bootstrap() {
       timerState = { ...timerState, tagId: nextActive };
       persistPrefs();
       statsModal.refreshIfOpen();
+      syncPresetsBarIfNeeded(true);
     },
     onErrorToast: (msg) => toast.show(msg),
     onModalToggle: () => zenMode.sync(),
@@ -635,13 +1017,35 @@ async function bootstrap() {
     t,
     getPrefs: () => prefs,
     getSessions: () => sessions,
+    getGamification: () => gamificationState,
     onDeleteSession: async (sessionId) => {
       await deleteSession(sessionId);
       sessions = await getAllSessions();
+      renderDailyGoal(null, true);
+      rpgPanel.render();
+    },
+    onUpdateSessionTag: async (sessionId, newTagId) => {
+      const tag = prefs.tags.find((tg) => tg.id === newTagId);
+      if (!tag) return;
+      await updateSessionTag(sessionId, {
+        tagId: tag.id,
+        tagName: resolveTagDisplayName(tag, t),
+        tagColor: tag.color,
+      });
+      sessions = await getAllSessions();
+      renderDailyGoal(null, true);
+      toast.show(t('stats.tagUpdated'));
     },
     onExportBackup: () => {
       const { notes, tasks } = sidePanel.getData();
-      const payload = buildBackupPayload({ prefs, sessions, notes, tasks });
+      const payload = buildBackupPayload({
+        prefs,
+        sessions,
+        notes,
+        tasks,
+        gamification: gamificationState,
+        presets,
+      });
       exportBackupFile(payload);
       toast.show(t('toast.exportSuccess'));
     },
@@ -666,6 +1070,16 @@ async function bootstrap() {
           });
         }
 
+        if (res.data.hasGamification && res.data.gamification) {
+          gamificationState = res.data.gamification;
+          saveGamification(gamificationState);
+        }
+
+        if (res.data.hasPresets) {
+          presets = res.data.presets;
+          savePresets(presets);
+        }
+
         if (res.data.preferences) {
           const mergedTags = res.data.tags.length > 0 ? res.data.tags : res.data.preferences.tags;
           prefs = {
@@ -680,12 +1094,17 @@ async function bootstrap() {
           langToggleLabel.textContent = prefs.lang.toUpperCase();
           applyVisualPrefs();
           tagManager.syncActivePill();
-          sidePanel.refreshLang();
           if (timerState.status === 'idle') {
             timerState = createInitialState(prefs.timerConfig, prefs.activeTagId, prefs.mode);
           }
-          renderFrame({ animateFlip: false });
         }
+
+        sidePanel.refreshLang();
+        rpgPanel.render();
+        renderDailyGoal(null, true);
+        syncPresetsBarIfNeeded(true);
+        themeStudio.refreshIfOpen();
+        renderFrame({ animateFlip: false });
 
         toast.show(t('toast.importSuccess', { added: newCount }));
       } catch {
@@ -695,6 +1114,8 @@ async function bootstrap() {
     onClearHistory: async () => {
       await clearSessions();
       sessions = [];
+      renderDailyGoal(null, true);
+      rpgPanel.render();
       toast.show(t('toast.historyCleared'));
     },
     onModalToggle: () => zenMode.sync(),
@@ -710,6 +1131,9 @@ async function bootstrap() {
     audioPopover.refreshIfOpen();
     statsModal.refreshIfOpen();
     sidePanel.refreshLang();
+    rpgPanel.render();
+    renderDailyGoal(null, true);
+    syncPresetsBarIfNeeded(true);
     renderFrame({ animateFlip: false });
   }
 
@@ -861,6 +1285,10 @@ async function bootstrap() {
   audioPopover.syncQuickControls();
   syncFullscreenButton();
   await wakeLock.setEnabled(prefs.wakeLockEnabled, isClockOrTimerRunning());
+  runHabitRollover({ silent: true });
+  rpgPanel.render();
+  renderDailyGoal(null, true);
+  syncPresetsBarIfNeeded(true);
   renderFrame({ animateFlip: false });
   if (timerState.status !== 'idle' || timerState.mode === 'clock') {
     startTickLoop();

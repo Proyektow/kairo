@@ -1,17 +1,28 @@
 import { normalizePrefs, normalizeTag, normalizeTasks } from './storage.js';
+import { normalizeGamificationState } from './gamification.js';
+import { normalizePresets } from './presets.js';
 import { localDateKey } from './timer-engine.js';
 
-export function buildBackupPayload({ prefs, sessions, notes = '', tasks = [] }) {
+export function buildBackupPayload({
+  prefs,
+  sessions,
+  notes = '',
+  tasks = [],
+  gamification = null,
+  presets = [],
+}) {
   const { useCustomBg, activeBgId, ...portablePrefs } = prefs;
   return {
     app: 'kairo',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     preferences: portablePrefs,
     tags: Array.isArray(prefs.tags) ? prefs.tags : [],
     sessions: Array.isArray(sessions) ? sessions : [],
     notes: typeof notes === 'string' ? notes : '',
     tasks: normalizeTasks(tasks),
+    gamification: gamification ? normalizeGamificationState(gamification) : null,
+    presets: normalizePresets(presets),
   };
 }
 
@@ -76,6 +87,9 @@ export function validateAndParseBackup(jsonText) {
       })
     : null;
 
+  const hasGamification = Boolean(parsed.gamification && typeof parsed.gamification === 'object');
+  const hasPresets = Array.isArray(parsed.presets);
+
   return {
     ok: true,
     data: {
@@ -86,6 +100,10 @@ export function validateAndParseBackup(jsonText) {
       notes: typeof parsed.notes === 'string' ? parsed.notes : '',
       hasTasks: Array.isArray(parsed.tasks),
       tasks: Array.isArray(parsed.tasks) ? normalizeTasks(parsed.tasks) : [],
+      hasGamification,
+      gamification: hasGamification ? normalizeGamificationState(parsed.gamification) : null,
+      hasPresets,
+      presets: hasPresets ? normalizePresets(parsed.presets) : [],
     },
   };
 }
